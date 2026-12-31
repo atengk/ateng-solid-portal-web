@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# React Router & Vite SSR build artifacts
+.react-router/
+build/
+dist/
+coverage/
+
+# Local private env overrides (never commit)
+.env.local
+.env.*.local
+deploy/compose/.env
+
+# Keys & certificates
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Logs & OS/IDE metadata
+logs/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

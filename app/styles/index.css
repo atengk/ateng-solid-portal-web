@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+@import './tokens.css';
+
+@theme inline {
+  --font-sans: var(--solid-portal-font-sans);
+  --font-mono: var(--solid-portal-font-mono);
+  --color-portal-bg: var(--solid-portal-bg);
+  --color-portal-canvas: var(--solid-portal-canvas);
+  --color-portal-surface: var(--solid-portal-surface);
+  --color-portal-elevated: var(--solid-portal-elevated);
+  --color-portal-subtle: var(--solid-portal-subtle);
+  --color-portal-text-primary: var(--solid-portal-text-primary);
+  --color-portal-text-regular: var(--solid-portal-text-regular);
+  --color-portal-text-secondary: var(--solid-portal-text-secondary);
+  --color-portal-text-muted: var(--solid-portal-text-muted);
+  --color-portal-primary: var(--solid-portal-primary);
+  --color-portal-primary-hover: var(--solid-portal-primary-hover);
+  --color-portal-primary-soft: var(--solid-portal-primary-soft);
+  --color-portal-primary-border: var(--solid-portal-primary-border);
+  --color-portal-primary-ink: var(--solid-portal-primary-ink);
+  --color-portal-border: var(--solid-portal-border);
+  --color-portal-border-light: var(--solid-portal-border-light);
+  --color-portal-border-strong: var(--solid-portal-border-strong);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--solid-portal-font-sans);
+  background-color: var(--solid-portal-bg);
+  color: var(--solid-portal-text-regular);
+  -webkit-font-smoothing: antialiased;
+  position: relative;
+}
+
+#portal-app-root {
+  isolation: isolate;
+  min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--solid-portal-surface),
+    0 0 0 4px var(--solid-portal-primary);
+}

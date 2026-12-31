@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Conventional Commits 本地提交通用规范校验钩子
+#
+# @author Ateng
+# @since 2027-01-01
+# ==============================================================================
+
+set -eo pipefail
+
+MSG_FILE="$1"
+
+if [ ! -f "$MSG_FILE" ]; then
+  exit 0
+fi
+
+FIRST_LINE=$(grep -v '^#' "$MSG_FILE" | head -n 1 | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+
+if [ -z "$FIRST_LINE" ]; then
+  exit 0
+fi
+
+if echo "$FIRST_LINE" | grep -Eq '^(Merge (branch|tag|remote-tracking branch|pull request)|Revert |(fixup|squash)!)'; then
+  exit 0
+fi
+
+CONVENTIONAL_REGEX="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._-]+\))?!?: .+$"
+
+if ! echo "$FIRST_LINE" | grep -Eq "$CONVENTIONAL_REGEX"; then
+  printf "\n[ERROR] 提交信息不符合 Conventional Commits 规范！\n" >&2
+  printf "当前提交信息: \"%s\"\n" "$FIRST_LINE" >&2
+  printf "规范格式: <type>(<scope>): <subject>\n" >&2
+  printf "支持类型: feat | fix | docs | style | refactor | perf | test | build | ci | chore | revert\n\n" >&2
+  exit 1
+fi
+
+exit 0

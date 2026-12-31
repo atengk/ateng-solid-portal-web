@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Git 预提交生态隔离、凭据零入库与主干锁版守门钩子 (Pre-commit Hook)
+#
+# 1. 全分支拦截禁用依赖黑名单（@atengk/*、radix-ui，排除 scripts/customize/**）；
+# 2. 全分支拦截本地私有环境变量覆盖文件与密钥/证书文件入库；
+# 3. 全分支拦截源码中出现 dangerouslySetInnerHTML；
+# 4. main / release/* 分支禁止残留本地联调依赖（file:.yalc/、file:../、link:、.tgz）。
+#
+# @author Ateng
+# @since 2027-01-01
+# ==============================================================================
+
+set -eo pipefail
+
+BANNED_JS_REGEX='@atengk/|(^|[^a-zA-Z0-9_-])(radix-ui|@radix-ui/)([^a-zA-Z0-9_-]|$)'
+SENSITIVE_FILE_REGEX='(^|/)\.env\.local$|(^|/)\.env\.[^/]+\.local$|(^|/)deploy/compose/\.env$|\.key$|\.pem$|\.p12$|\.pfx$'
+LOCAL_DEP_REGEX='file:\.yalc/|file:\.\./|link:|yalc:|file:.*\.tgz'
+
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM || true)
+
+if [ -n "$STAGED_FILES" ]; then
+  while IFS= read -r file_path; do
+    [ -n "$file_path" ] || continue
+    if echo "$file_path" | grep -Eq "$SENSITIVE_FILE_REGEX"; then
+      printf "\n[ERROR] 禁止提交本地私有配置或密钥凭据文件: %s\n\n" "$file_path" >&2
+      exit 1
+    fi
+    case "$file_path" in
+      scripts/customize/*|test/guards/*) continue ;;
+      package.json|pnpm-lock.yaml)
+        if git show ":$file_path" | grep -Eq "$BANNED_JS_REGEX"; then
+          printf "\n[ERROR] 检测到 %s 命中禁用依赖黑名单 (@atengk/* 或 radix-ui)！\n\n" "$file_path" >&2
+          exit 1
+        fi
+        ;;
+      app/*|server/*|test/*)
+        if git show ":$file_path" | grep -Eq '@atengk/|from[[:space:]]+["'\''](@?radix-ui)'; then
+          printf "\n[ERROR] 检测到 %s 引用禁用包或 Vue 生态 UI 底座！\n\n" "$file_path" >&2
+          exit 1
+        fi
+        case "$file_path" in
+          app/*|server/*)
+            if git show ":$file_path" | grep -Eq 'dangerouslySetInnerHTML[[:space:]]*[:=]'; then
+              printf "\n[ERROR] 检测到 %s 包含违禁属性 dangerouslySetInnerHTML！\n\n" "$file_path" >&2
+              exit 1
+            fi
+            ;;
+        esac
+        ;;
+    esac
+  done <<< "$STAGED_FILES"
+fi
+
+CURRENT_BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+if [ "$CURRENT_BRANCH" = "main" ] || [[ "$CURRENT_BRANCH" =~ ^release/ ]]; then
+  for manifest in package.json pnpm-lock.yaml; do
+    if git cat-file -e ":$manifest" 2>/dev/null; then
+      if git show ":$manifest" | grep -Eq "$LOCAL_DEP_REGEX"; then
+        printf "\n[ERROR] 检测到 %s 分支 %s 包含本地未锁版联调依赖！\n\n" "$CURRENT_BRANCH" "$manifest" >&2
+        exit 1
+      fi
+    fi
+  done
+fi
+
+exit 0

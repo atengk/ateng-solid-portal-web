@@ -1,0 +1,227 @@
+/* ==========================================================================
+   Ateng Solid Portal Web · Precision Slate & Cobalt (--solid-portal-*)
+   遵循 Modern Web Guidance（color-scheme + light-dark() + 渐进回退），
+   独立变量前缀固定 --solid-portal-*，受脚手架脱壳保护。
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
+
+  --solid-portal-font-sans:
+    'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'IBM Plex Sans', -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --solid-portal-font-mono:
+    'JetBrains Mono', 'Cascadia Mono', 'SF Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* === BRAND_PRIMARY_TOKENS_START === */
+  /* 原始双态主色常量（保留给 light-dark()、运行态 HSL 覆写与脱壳单点换色） */
+  --solid-portal-primary-light: #1d4ed8;
+  --solid-portal-primary-dark: #3b82f6;
+  --solid-portal-primary-hover-light: #1e40af;
+  --solid-portal-primary-hover-dark: #2563eb;
+  --solid-portal-primary-soft-light: #eff6ff;
+  --solid-portal-primary-soft-dark: rgba(59, 130, 246, 0.16);
+  --solid-portal-primary-border-light: rgba(29, 78, 216, 0.24);
+  --solid-portal-primary-border-dark: rgba(59, 130, 246, 0.36);
+  /* === BRAND_PRIMARY_TOKENS_END === */
+
+  /* Light 默认基线 */
+  --solid-portal-bg: #ffffff;
+  --solid-portal-canvas: #f6f7f9;
+  --solid-portal-surface: #ffffff;
+  --solid-portal-elevated: #ffffff;
+  --solid-portal-subtle: #eef1f5;
+  --solid-portal-hover: rgba(15, 23, 42, 0.045);
+
+  --solid-portal-text-primary: #0f172a;
+  --solid-portal-text-regular: #334155;
+  --solid-portal-text-secondary: #475569;
+  --solid-portal-text-muted: #64748b;
+
+  --solid-portal-primary: var(--solid-portal-primary-light);
+  --solid-portal-primary-hover: var(--solid-portal-primary-hover-light);
+  --solid-portal-primary-soft: var(--solid-portal-primary-soft-light);
+  --solid-portal-primary-border: var(--solid-portal-primary-border-light);
+  --solid-portal-primary-ink: #ffffff;
+
+  --solid-portal-border: rgba(15, 23, 42, 0.1);
+  --solid-portal-border-light: rgba(15, 23, 42, 0.06);
+  --solid-portal-border-strong: rgba(15, 23, 42, 0.18);
+
+  --solid-portal-success: #047857;
+  --solid-portal-success-soft: #ecfdf5;
+  --solid-portal-warning: #92400e;
+  --solid-portal-warning-soft: #fffbeb;
+  --solid-portal-danger: #dc2626;
+  --solid-portal-danger-soft: #fef2f2;
+
+  /* 服务端 Shiki CSS Variables 双主题映射令牌 */
+  --solid-portal-code-bg: #f8fafc;
+  --solid-portal-code-fg: #0f172a;
+  --solid-portal-code-kw: #1d4ed8;
+  --solid-portal-code-str: #047857;
+  --solid-portal-code-cmt: #64748b;
+  --solid-portal-code-num: #b45309;
+  --solid-portal-code-fn: #6d28d9;
+
+  --shiki-foreground: var(--solid-portal-code-fg);
+  --shiki-background: var(--solid-portal-code-bg);
+  --shiki-token-constant: var(--solid-portal-code-num);
+  --shiki-token-string: var(--solid-portal-code-str);
+  --shiki-token-comment: var(--solid-portal-code-cmt);
+  --shiki-token-keyword: var(--solid-portal-code-kw);
+  --shiki-token-parameter: var(--solid-portal-code-fg);
+  --shiki-token-function: var(--solid-portal-code-fn);
+  --shiki-token-string-expression: var(--solid-portal-code-str);
+  --shiki-token-punctuation: var(--solid-portal-text-secondary);
+  --shiki-token-link: var(--solid-portal-primary);
+
+  --solid-portal-radius-sm: 4px;
+  --solid-portal-radius-md: 6px;
+  --solid-portal-radius-lg: 10px;
+  --solid-portal-radius-xl: 14px;
+  --solid-portal-max-w: 1200px;
+
+  --solid-portal-scroll-thumb: rgba(100, 116, 139, 0.35);
+  --solid-portal-scroll-track: transparent;
+
+  @media (prefers-color-scheme: dark) {
+    --solid-portal-bg: #0b0f17;
+    --solid-portal-canvas: #0e1420;
+    --solid-portal-surface: #111827;
+    --solid-portal-elevated: #182234;
+    --solid-portal-subtle: #1e293b;
+    --solid-portal-hover: rgba(248, 250, 252, 0.06);
+
+    --solid-portal-text-primary: #f8fafc;
+    --solid-portal-text-regular: #cbd5e1;
+    --solid-portal-text-secondary: #94a3b8;
+    --solid-portal-text-muted: #64748b;
+
+    --solid-portal-primary: var(--solid-portal-primary-dark);
+    --solid-portal-primary-hover: var(--solid-portal-primary-hover-dark);
+    --solid-portal-primary-soft: var(--solid-portal-primary-soft-dark);
+    --solid-portal-primary-border: var(--solid-portal-primary-border-dark);
+
+    --solid-portal-border: rgba(226, 232, 240, 0.13);
+    --solid-portal-border-light: rgba(226, 232, 240, 0.07);
+    --solid-portal-border-strong: rgba(226, 232, 240, 0.22);
+
+    --solid-portal-success: #10b981;
+    --solid-portal-success-soft: rgba(16, 185, 129, 0.15);
+    --solid-portal-warning: #f59e0b;
+    --solid-portal-warning-soft: rgba(245, 158, 11, 0.15);
+    --solid-portal-danger: #f87171;
+    --solid-portal-danger-soft: rgba(248, 113, 113, 0.16);
+
+    --solid-portal-code-bg: #0d1320;
+    --solid-portal-code-fg: #e2e8f0;
+    --solid-portal-code-kw: #60a5fa;
+    --solid-portal-code-str: #34d399;
+    --solid-portal-code-cmt: #94a3b8;
+    --solid-portal-code-num: #fbbf24;
+    --solid-portal-code-fn: #c084fc;
+
+    --solid-portal-scroll-thumb: rgba(148, 163, 184, 0.32);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --solid-portal-bg: light-dark(#ffffff, #0b0f17);
+    --solid-portal-canvas: light-dark(#f6f7f9, #0e1420);
+    --solid-portal-surface: light-dark(#ffffff, #111827);
+    --solid-portal-elevated: light-dark(#ffffff, #182234);
+    --solid-portal-subtle: light-dark(#eef1f5, #1e293b);
+    --solid-portal-hover: light-dark(rgba(15, 23, 42, 0.045), rgba(248, 250, 252, 0.06));
+
+    --solid-portal-text-primary: light-dark(#0f172a, #f8fafc);
+    --solid-portal-text-regular: light-dark(#334155, #cbd5e1);
+    --solid-portal-text-secondary: light-dark(#475569, #94a3b8);
+    --solid-portal-text-muted: light-dark(#64748b, #64748b);
+
+    --solid-portal-primary: light-dark(
+      var(--solid-portal-primary-light),
+      var(--solid-portal-primary-dark)
+    );
+    --solid-portal-primary-hover: light-dark(
+      var(--solid-portal-primary-hover-light),
+      var(--solid-portal-primary-hover-dark)
+    );
+    --solid-portal-primary-soft: light-dark(
+      var(--solid-portal-primary-soft-light),
+      var(--solid-portal-primary-soft-dark)
+    );
+    --solid-portal-primary-border: light-dark(
+      var(--solid-portal-primary-border-light),
+      var(--solid-portal-primary-border-dark)
+    );
+
+    --solid-portal-border: light-dark(rgba(15, 23, 42, 0.1), rgba(226, 232, 240, 0.13));
+    --solid-portal-border-light: light-dark(rgba(15, 23, 42, 0.06), rgba(226, 232, 240, 0.07));
+    --solid-portal-border-strong: light-dark(rgba(15, 23, 42, 0.18), rgba(226, 232, 240, 0.22));
+
+    --solid-portal-success: light-dark(#047857, #10b981);
+    --solid-portal-success-soft: light-dark(#ecfdf5, rgba(16, 185, 129, 0.15));
+    --solid-portal-warning: light-dark(#92400e, #f59e0b);
+    --solid-portal-warning-soft: light-dark(#fffbeb, rgba(245, 158, 11, 0.15));
+    --solid-portal-danger: light-dark(#dc2626, #f87171);
+    --solid-portal-danger-soft: light-dark(#fef2f2, rgba(248, 113, 113, 0.16));
+
+    --solid-portal-code-bg: light-dark(#f8fafc, #0d1320);
+    --solid-portal-code-fg: light-dark(#0f172a, #e2e8f0);
+    --solid-portal-code-kw: light-dark(#1d4ed8, #60a5fa);
+    --solid-portal-code-str: light-dark(#047857, #34d399);
+    --solid-portal-code-cmt: light-dark(#64748b, #94a3b8);
+    --solid-portal-code-num: light-dark(#b45309, #fbbf24);
+    --solid-portal-code-fn: light-dark(#6d28d9, #c084fc);
+
+    --solid-portal-scroll-thumb: light-dark(rgba(100, 116, 139, 0.35), rgba(148, 163, 184, 0.32));
+  }
+
+  accent-color: var(--solid-portal-primary);
+  scrollbar-color: var(--solid-portal-scroll-thumb) var(--solid-portal-scroll-track);
+}
+
+/* 显式 data-theme 兜底：兼容旧版浏览器与离线 happy-dom 确定性切换 */
+html[data-theme='light'] {
+  color-scheme: light;
+  --solid-portal-bg: #ffffff;
+  --solid-portal-canvas: #f6f7f9;
+  --solid-portal-surface: #ffffff;
+  --solid-portal-elevated: #ffffff;
+  --solid-portal-subtle: #eef1f5;
+  --solid-portal-text-primary: #0f172a;
+  --solid-portal-text-regular: #334155;
+  --solid-portal-text-secondary: #475569;
+  --solid-portal-primary: var(--solid-portal-primary-light);
+  --solid-portal-primary-hover: var(--solid-portal-primary-hover-light);
+  --solid-portal-primary-soft: var(--solid-portal-primary-soft-light);
+  --solid-portal-primary-border: var(--solid-portal-primary-border-light);
+  --solid-portal-code-bg: #f8fafc;
+  --solid-portal-code-fg: #0f172a;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --solid-portal-bg: #0b0f17;
+  --solid-portal-canvas: #0e1420;
+  --solid-portal-surface: #111827;
+  --solid-portal-elevated: #182234;
+  --solid-portal-subtle: #1e293b;
+  --solid-portal-text-primary: #f8fafc;
+  --solid-portal-text-regular: #cbd5e1;
+  --solid-portal-text-secondary: #94a3b8;
+  --solid-portal-primary: var(--solid-portal-primary-dark);
+  --solid-portal-primary-hover: var(--solid-portal-primary-hover-dark);
+  --solid-portal-primary-soft: var(--solid-portal-primary-soft-dark);
+  --solid-portal-primary-border: var(--solid-portal-primary-border-dark);
+  --solid-portal-code-bg: #0d1320;
+  --solid-portal-code-fg: #e2e8f0;
+}

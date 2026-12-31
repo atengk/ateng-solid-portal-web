@@ -1,0 +1,118 @@
+import path from 'node:path';
+import { createRequestHandler } from '@react-router/express';
+import compression from 'compression';
+import express, { type Express } from 'express';
+import { RouterContextProvider, type ServerBuild } from 'react-router';
+import type { ViteDevServer } from 'vite';
+import { cspNonceContext, runtimeConfigContext } from '../app/lib/context.server';
+import type { PortalServerConfig } from './env';
+import { applySecurityHeaders, generateCspNonce } from './security';
+
+/**
+ * 统一 Express 5 SSR 应用工厂：
+ * 同时承接开发态（Vite middlewareMode）、生产运行态与进程内离线测试接缝，
+ * 保障 /healthz、静态资源不可变缓存、每请求 cspNonce 安全响应头与流式 SSR 三态 100% 同源一致。
+ *
+ * @author Ateng
+ * @since 2027-01-01
+ */
+
+export interface CreatePortalAppOptions {
+  /** 已解析的服务端运行期配置 */
+  readonly config: PortalServerConfig;
+  /** 开发态挂载的 Vite 中间件实例（与 serverBuild 二选一） */
+  readonly viteDevServer?: ViteDevServer;
+  /** 生产态或测试态注入的 React Router ServerBuild（支持懒加载函数） */
+  readonly serverBuild?: ServerBuild | (() => Promise<ServerBuild>);
+  /** 生产态客户端静态构建目录（默认 build/client） */
+  readonly clientBuildDir?: string;
+}
+
+export function createPortalApp(options: CreatePortalAppOptions): Express {
+  const { config, viteDevServer, serverBuild, clientBuildDir } = options;
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+  app.use(compression());
+
+  // 1. 纯进程存活健康检查端点：绝不级联探测上游后端或数据库，防止后端短抖动触发容器重启雪崩
+  app.get('/healthz', (_req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).send('ok\n');
+  });
+
+  // 2. 每请求分配独立 CSPRNG cspNonce 并下发安全响应头
+  app.use((_req, res, next) => {
+    const nonce = generateCspNonce();
+    res.locals.cspNonce = nonce;
+    applySecurityHeaders(res, nonce, config.isProduction);
+    next();
+  });
+
+  // 3. 静态资源托管：开发态交由 Vite 中间件；生产态对带哈希 /assets 下发一年不可变强缓存且缺失直返 404
+  if (viteDevServer) {
+    app.use(viteDevServer.middlewares);
+  } else if (clientBuildDir) {
+    app.use(
+      '/assets',
+      express.static(path.join(clientBuildDir, 'assets'), {
+        immutable: true,
+        maxAge: '1y',
+        fallthrough: false,
+      }),
+    );
+    app.use(
+      express.static(clientBuildDir, {
+        maxAge: '1h',
+        index: false,
+      }),
+    );
+  }
+
+  // 4. 挂载 React Router v8 SSR 统一请求处理器，经原生 RouterContextProvider 注入每请求 cspNonce 与服务端配置
+  const buildResolver: ServerBuild | (() => Promise<ServerBuild>) =
+    serverBuild ??
+    (viteDevServer
+      ? () => viteDevServer.ssrLoadModule('virtual:react-router/server-build') as Promise<ServerBuild>
+      : () => Promise.reject(new Error('Portal SSR ServerBuild 未配置')));
+
+  app.all(
+    '/{*splat}',
+    createRequestHandler({
+      build: buildResolver,
+      mode: config.isProduction ? 'production' : 'development',
+      getLoadContext: (_req, res) => {
+        const context = new RouterContextProvider();
+        context.set(cspNonceContext, String(res.locals.cspNonce ?? ''));
+        context.set(runtimeConfigContext, config);
+        return context;
+      },
+    }),
+  );
+
+  // 5. 兜底异常处理（含 /assets 缺失 404 与未捕获异常防堆栈泄漏）
+  app.use(
+    (
+      err: { status?: number; statusCode?: number } | undefined,
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      const status = err?.status ?? err?.statusCode ?? 500;
+      res.setHeader('Cache-Control', 'private, no-store');
+      res
+        .status(status)
+        .type('text/plain; charset=utf-8')
+        .send(status === 404 ? 'Not Found' : 'Internal Server Error');
+    },
+  );
+
+  return app;
+}

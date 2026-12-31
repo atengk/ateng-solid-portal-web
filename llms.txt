@@ -1,0 +1,17 @@
+# ateng-solid-portal-web
+
+> ateng-solid 官方对外企业官网与多租户 CMS 内容门户端（React 19 + React Router v8 SSR + Express 5，默认端口 28004）。
+
+## 核心入口
+
+- [README.md](./README.md): 工程介绍、环境基线（Node >=22.22.0 / pnpm >=11.0.0）与常用命令
+- [AGENTS.md](./AGENTS.md): 子仓红线、四条 ESLint 硬禁令、目录分层与协作规范
+- [CONTRIBUTING.md](./CONTRIBUTING.md): 分支模型、提交规范与安全守卫
+- [SECURITY.md](./SECURITY.md): 漏洞私密披露渠道与响应流程
+
+## 公共规约（由根仓单向同步）
+
+- [docs/agents/contracts.md](./docs/agents/contracts.md): 跨端通信协议、`/portal/**` 纯公开匿名契约与端口规范
+- [docs/agents/coding-standards.md](./docs/agents/coding-standards.md): 编码与注释规范
+- [docs/agents/documentation-specification.md](./docs/agents/documentation-specification.md): 模块与文档 1:1 保真规范
+- [docs/agents/foundation-first-gate.md](./docs/agents/foundation-first-gate.md): 底层零补丁与主干锁版门禁

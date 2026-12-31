@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Git 推送前生态隔离、凭据零入库与主干依赖洁净守门钩子 (Pre-push Hook)
+#
+# 1. 全分支拦截禁用依赖黑名单（@atengk/*、radix-ui，排除 scripts/customize/**）；
+# 2. 全分支拦截本地私有环境变量覆盖文件与密钥/证书文件；
+# 3. main / release/* / v* 标签禁止残留本地联调依赖（file:.yalc/、file:../、link:、.tgz）。
+#
+# @author Ateng
+# @since 2027-01-01
+# ==============================================================================
+
+set -eo pipefail
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+BANNED_JS_REGEX='@atengk/|(^|[^a-zA-Z0-9_-])(radix-ui|@radix-ui/)([^a-zA-Z0-9_-]|$)'
+SENSITIVE_FILE_REGEX='(^|/)\.env\.local$|(^|/)\.env\.[^/]+\.local$|(^|/)deploy/compose/\.env$|\.key$|\.pem$|\.p12$|\.pfx$'
+LOCAL_DEP_REGEX='file:\.yalc/|file:\.\./|link:|yalc:|file:.*\.tgz'
+
+check_commit() {
+  local commit_sha="$1"
+  local target_ref="$2"
+  local check_local_paths="$3"
+
+  local sensitive_hits
+  sensitive_hits=$(git ls-tree -r --name-only "$commit_sha" | grep -E "$SENSITIVE_FILE_REGEX" || true)
+  if [ -n "$sensitive_hits" ]; then
+    printf "\n[ERROR] 禁止向 %s 推送本地私有配置或密钥凭据文件 (%s):\n%s\n\n" "$target_ref" "$commit_sha" "$sensitive_hits" >&2
+    exit 1
+  fi
+
+  for manifest in package.json pnpm-lock.yaml; do
+    if git cat-file -e "$commit_sha:$manifest" 2>/dev/null; then
+      if git show "$commit_sha:$manifest" | grep -Eq "$BANNED_JS_REGEX"; then
+        printf "\n[ERROR] 禁止向 %s 推送命中禁用依赖黑名单的 %s (%s)！\n\n" "$target_ref" "$manifest" "$commit_sha" >&2
+        exit 1
+      fi
+      if [ "$check_local_paths" = "true" ]; then
+        if git show "$commit_sha:$manifest" | grep -Eq "$LOCAL_DEP_REGEX"; then
+          printf "\n[ERROR] 禁止向 %s 推送包含本地未锁版联调依赖的 %s (%s)！\n\n" "$target_ref" "$manifest" "$commit_sha" >&2
+          exit 1
+        fi
+      fi
+    fi
+  done
+
+  local src_files
+  src_files=$(git ls-tree -r --name-only "$commit_sha" -- app server test 2>/dev/null | grep -E '\.(ts|tsx)$' || true)
+  if [ -n "$src_files" ]; then
+    while IFS= read -r sfile; do
+      [ -n "$sfile" ] || continue
+      case "$sfile" in
+        test/guards/*) continue ;;
+      esac
+      if git show "$commit_sha:$sfile" | grep -Eq '@atengk/|from[[:space:]]+["'\''](@?radix-ui)'; then
+        printf "\n[ERROR] 禁止向 %s 推送引用禁用包的源码 %s (%s)！\n\n" "$target_ref" "$sfile" "$commit_sha" >&2
+        exit 1
+      fi
+      case "$sfile" in
+        app/*|server/*)
+          if git show "$commit_sha:$sfile" | grep -Eq 'dangerouslySetInnerHTML[[:space:]]*[:=]'; then
+            printf "\n[ERROR] 禁止向 %s 推送包含 dangerouslySetInnerHTML 的源码 %s (%s)！\n\n" "$target_ref" "$sfile" "$commit_sha" >&2
+            exit 1
+          fi
+          ;;
+      esac
+    done <<< "$src_files"
+  fi
+}
+
+while IFS=' ' read -r _local_ref local_sha remote_ref _remote_sha; do
+  [ -n "${local_sha:-}" ] || continue
+  [ "$local_sha" = "$ZERO_SHA" ] && continue
+
+  case "${remote_ref:-}" in
+    refs/heads/main|refs/heads/release/*|refs/tags/*)
+      check_commit "$local_sha" "$remote_ref" "true"
+      ;;
+    *)
+      check_commit "$local_sha" "$remote_ref" "false"
+      ;;
+  esac
+done
+
+exit 0
