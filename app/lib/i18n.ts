@@ -36,6 +36,10 @@ export const BUILTIN_ZH_CN_MESSAGES: Readonly<PortalUiMessages> = {
   'portal.action.backHome': '返回首页',
   'portal.action.retry': '刷新重试',
   'portal.action.visitLive': '访问线上正式版',
+  'portal.code.copy': '复制代码',
+  'portal.code.copied': '已复制',
+  'portal.code.copyFailed': '复制失败',
+  'portal.markdown.truncated': '正文内容超过 512KB 安全渲染上限，已自动降级为提示信息。',
 };
 
 export const BUILTIN_EN_US_MESSAGES: Readonly<PortalUiMessages> = {
@@ -64,6 +68,11 @@ export const BUILTIN_EN_US_MESSAGES: Readonly<PortalUiMessages> = {
   'portal.action.backHome': 'Back to Home',
   'portal.action.retry': 'Retry',
   'portal.action.visitLive': 'Open Live Version',
+  'portal.code.copy': 'Copy code',
+  'portal.code.copied': 'Copied',
+  'portal.code.copyFailed': 'Copy failed',
+  'portal.markdown.truncated':
+    'Content exceeds the 512KB safe rendering limit and has been safely downgraded.',
 };
 
 /**

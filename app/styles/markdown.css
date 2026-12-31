@@ -1,0 +1,230 @@
+/* ==========================================================================
+   Ateng Solid Portal Web · Safe Content Pipeline 长文与代码块双态排版样式
+   对齐 @tailwindcss/typography 与 --solid-portal-* / --shiki-* 浅深双态令牌，
+   兼顾可访问焦点指示与 Forced Colors Mode 高对比度回退。
+   ========================================================================== */
+
+.portal-prose {
+  --tw-prose-body: var(--solid-portal-text-regular);
+  --tw-prose-headings: var(--solid-portal-text-primary);
+  --tw-prose-lead: var(--solid-portal-text-secondary);
+  --tw-prose-links: var(--solid-portal-primary);
+  --tw-prose-bold: var(--solid-portal-text-primary);
+  --tw-prose-counters: var(--solid-portal-text-muted);
+  --tw-prose-bullets: var(--solid-portal-border-strong);
+  --tw-prose-hr: var(--solid-portal-border);
+  --tw-prose-quotes: var(--solid-portal-text-primary);
+  --tw-prose-quote-borders: var(--solid-portal-primary-border);
+  --tw-prose-captions: var(--solid-portal-text-muted);
+  --tw-prose-kbd: var(--solid-portal-text-primary);
+  --tw-prose-kbd-shadows: 15 23 42;
+  --tw-prose-code: var(--solid-portal-code-fg);
+  --tw-prose-pre-code: var(--solid-portal-code-fg);
+  --tw-prose-pre-bg: var(--solid-portal-code-bg);
+  --tw-prose-th-borders: var(--solid-portal-border-strong);
+  --tw-prose-td-borders: var(--solid-portal-border);
+  color: var(--solid-portal-text-regular);
+  line-height: 1.75;
+}
+
+.portal-prose :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 5.5rem;
+  letter-spacing: -0.015em;
+}
+
+.portal-prose a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 150ms ease;
+}
+
+.portal-prose a:hover {
+  color: var(--solid-portal-primary-hover);
+}
+
+.portal-prose .portal-heading-anchor {
+  margin-inline-start: 0.45rem;
+  color: var(--solid-portal-text-muted);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 150ms ease, color 150ms ease;
+}
+
+.portal-prose :is(h1, h2, h3, h4, h5, h6):hover .portal-heading-anchor,
+.portal-prose .portal-heading-anchor:focus-visible {
+  opacity: 1;
+  color: var(--solid-portal-primary);
+}
+
+.portal-prose :not(pre) > code {
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--solid-portal-radius-sm);
+  border: 1px solid var(--solid-portal-border-light);
+  background-color: var(--solid-portal-subtle);
+  font-family: var(--solid-portal-font-mono);
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+.portal-prose :not(pre) > code::before,
+.portal-prose :not(pre) > code::after {
+  content: none;
+}
+
+.portal-prose img {
+  border-radius: var(--solid-portal-radius-lg);
+  border: 1px solid var(--solid-portal-border-light);
+  max-width: 100%;
+  height: auto;
+}
+
+.portal-prose blockquote {
+  border-inline-start-width: 3px;
+  border-inline-start-color: var(--solid-portal-primary);
+  background-color: var(--solid-portal-canvas);
+  padding: 0.75rem 1rem;
+  border-radius: 0 var(--solid-portal-radius-md) var(--solid-portal-radius-md) 0;
+  font-style: normal;
+}
+
+.portal-table-scroll {
+  margin-block: 1.5rem;
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--solid-portal-border);
+  border-radius: var(--solid-portal-radius-lg);
+  background-color: var(--solid-portal-surface);
+}
+
+.portal-table-scroll > table {
+  margin: 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.portal-table-scroll th {
+  background-color: var(--solid-portal-canvas);
+  padding: 0.65rem 0.9rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+.portal-table-scroll td {
+  padding: 0.65rem 0.9rem;
+}
+
+/* 代码块外壳（语言标识 + 一键复制 + Shiki CSS Variables 双态高亮） */
+.portal-code-block {
+  margin-block: 1.5rem;
+  overflow: hidden;
+  border: 1px solid var(--solid-portal-border);
+  border-radius: var(--solid-portal-radius-lg);
+  background-color: var(--solid-portal-code-bg);
+}
+
+.portal-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid var(--solid-portal-border-light);
+  background-color: var(--solid-portal-canvas);
+}
+
+.portal-code-lang {
+  font-family: var(--solid-portal-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--solid-portal-text-muted);
+  user-select: none;
+}
+
+.portal-code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--solid-portal-border);
+  border-radius: var(--solid-portal-radius-sm);
+  background-color: var(--solid-portal-surface);
+  color: var(--solid-portal-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.portal-code-copy-btn:hover {
+  border-color: var(--solid-portal-border-strong);
+  background-color: var(--solid-portal-hover);
+  color: var(--solid-portal-text-primary);
+}
+
+.portal-code-copy-btn[data-copy-state='copied'] {
+  border-color: var(--solid-portal-success);
+  background-color: var(--solid-portal-success-soft);
+  color: var(--solid-portal-success);
+}
+
+.portal-code-copy-btn[data-copy-state='failed'] {
+  border-color: var(--solid-portal-danger);
+  background-color: var(--solid-portal-danger-soft);
+  color: var(--solid-portal-danger);
+}
+
+.portal-code-pre {
+  margin: 0;
+  padding: 1rem 1.125rem;
+  overflow-x: auto;
+  font-family: var(--solid-portal-font-mono);
+  font-size: 0.86rem;
+  line-height: 1.65;
+  background-color: var(--solid-portal-code-bg);
+  color: var(--solid-portal-code-fg);
+}
+
+.portal-code-pre > code {
+  display: block;
+  min-width: max-content;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* 512KB 容量护栏安全降级提示块 */
+.portal-markdown-truncated {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--solid-portal-warning);
+  border-radius: var(--solid-portal-radius-md);
+  background-color: var(--solid-portal-warning-soft);
+  color: var(--solid-portal-warning);
+  font-size: 0.9rem;
+}
+
+.portal-markdown-truncated > p {
+  margin: 0;
+}
+
+/* 高对比度模式（Forced Colors Mode）无障碍边界与焦点兜底 */
+@media (forced-colors: active) {
+  .portal-code-block,
+  .portal-table-scroll,
+  .portal-code-copy-btn,
+  .portal-markdown-truncated {
+    border-color: CanvasText;
+  }
+
+  .portal-code-copy-btn:focus-visible,
+  .portal-prose a:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

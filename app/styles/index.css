@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 @import './tokens.css';
+@import './markdown.css';
 
 @theme inline {
   --font-sans: var(--solid-portal-font-sans);
