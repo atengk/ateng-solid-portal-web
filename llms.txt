@@ -1,17 +1,28 @@
 # ateng-solid-portal-web
 
-> ateng-solid 官方对外企业官网与多租户 CMS 内容门户端（React 19 + React Router v8 SSR + Express 5，默认端口 28004）。
+> ateng-solid 官方对外企业官网与多租户 CMS 内容门户端（React + React Router SSR + Express，宿主机默认端口 28004，容器内端口 8080；精确引擎与依赖版本见 `./package.json`）。
 
-## 核心入口
+## 核心入口与领域真源
 
-- [README.md](./README.md): 工程介绍、环境基线（Node >=22.22.0 / pnpm >=11.0.0）与常用命令
-- [AGENTS.md](./AGENTS.md): 子仓红线、四条 ESLint 硬禁令、目录分层与协作规范
-- [CONTRIBUTING.md](./CONTRIBUTING.md): 分支模型、提交规范与安全守卫
-- [SECURITY.md](./SECURITY.md): 漏洞私密披露渠道与响应流程
+- [README.md](./README.md): 全景能力速查矩阵、SSR 架构流转、环境变量清单、全错码降级矩阵与容器交付说明
+- [AGENTS.md](./AGENTS.md): 子仓红线、ESLint 四条硬禁令、源码目录分层与按需文档路由
+- [CONTEXT.md](./CONTEXT.md): 纯领域词汇表（6 项规范术语与 `_Avoid_` 反模式词）
+- [docs/adr/README.md](./docs/adr/README.md): 子仓架构决策索引
+- [docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md](./docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md): 单一 Express 入口、互斥站点缓存与 SafeHast 安全管线决策
 
-## 公共规约（由根仓单向同步）
+## 容器交付与自动化流水线
+
+- [deploy/docker/Dockerfile](./deploy/docker/Dockerfile): 单进程非 root（UID 1001）多阶段生产镜像构建定义
+- [deploy/compose/compose.yaml](./deploy/compose/compose.yaml): 子仓单应用独立 Compose 编排（映射 `28004:8080`）
+- [deploy/compose/.env.example](./deploy/compose/.env.example): 容器编排零明文环境变量模板
+- [.github/workflows/ci.yml](./.github/workflows/ci.yml): 持续集成质量门禁与非 root 容器冒烟流水线
+- [.github/workflows/release.yml](./.github/workflows/release.yml): 六阶段发版、GHCR 双架构、ACR 同步与远程更新流水线
+
+## 公共规约与开源治理
 
 - [docs/agents/contracts.md](./docs/agents/contracts.md): 跨端通信协议、`/portal/**` 纯公开匿名契约与端口规范
 - [docs/agents/coding-standards.md](./docs/agents/coding-standards.md): 编码与注释规范
 - [docs/agents/documentation-specification.md](./docs/agents/documentation-specification.md): 模块与文档 1:1 保真规范
 - [docs/agents/foundation-first-gate.md](./docs/agents/foundation-first-gate.md): 底层零补丁与主干锁版门禁
+- [CONTRIBUTING.md](./CONTRIBUTING.md): 分支模型、提交规范与安全守卫
+- [SECURITY.md](./SECURITY.md): 漏洞私密披露渠道与响应流程

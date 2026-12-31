@@ -1,0 +1,44 @@
+# ==============================================================================
+# Docker 构建上下文忽略清单 (ateng-solid-portal-web)
+# 说明：保留 scripts/build-server.mjs 供 pnpm run build 预编译纯 ESM 服务端入口
+# ==============================================================================
+
+.git
+.github
+.githooks
+.agents
+docs
+test
+scripts/*
+!scripts/build-server.mjs
+.cliff.toml
+.gitignore
+.dockerignore
+.editorconfig
+.gitattributes
+.prettierrc
+
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+tmp
+temp
+scratch
+.scratch
+
+*.log
+logs
+.env
+.env.*
+!.env.example
+
+deploy/compose
+node_modules
+.react-router
+build
+dist
+coverage
+.eslintcache
+.yalc
+yalc.lock

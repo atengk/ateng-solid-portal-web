@@ -1,0 +1,40 @@
+# ==============================================================================
+# ateng-solid-portal-web 极简 Docker Compose 编排
+# 遵循 ADR-0012 单应用交付边界：不捆绑数据库或 Redis，经 API_UPSTREAM 连接后端服务
+# 启动命令：docker compose -f deploy/compose/compose.yaml up -d --build
+# ==============================================================================
+services:
+  portal-web:
+    image: ${APP_IMAGE:-ghcr.io/atengk/ateng-solid-portal-web:latest}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        BASE_IMAGE_REGISTRY: ${BASE_IMAGE_REGISTRY:-docker.io}
+        NODE_IMAGE_TAG: ${NODE_IMAGE_TAG:-22-alpine}
+        PNPM_REGISTRY: ${PNPM_REGISTRY:-https://registry.npmjs.org}
+    init: true
+    ports:
+      - "${APP_PORT:-28004}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      NODE_ENV: production
+      PORT: "8080"
+      HOST: "0.0.0.0"
+      HOSTNAME: "0.0.0.0"
+      NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=256}
+      API_UPSTREAM: ${API_UPSTREAM:-http://host.docker.internal:28100}
+      PORTAL_TRUST_PROXY: ${PORTAL_TRUST_PROXY:-loopback}
+      PORTAL_CACHE_TTL_MS: ${PORTAL_CACHE_TTL_MS:-30000}
+      PORTAL_CACHE_MAX_ENTRIES: ${PORTAL_CACHE_MAX_ENTRIES:-1000}
+      PORTAL_UPSTREAM_TIMEOUT_MS: ${PORTAL_UPSTREAM_TIMEOUT_MS:-5000}
+      PORTAL_I18N_TIMEOUT_MS: ${PORTAL_I18N_TIMEOUT_MS:-1500}
+      PORTAL_PUBLIC_ORIGIN: ${PORTAL_PUBLIC_ORIGIN:-}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
