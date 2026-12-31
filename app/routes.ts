@@ -10,7 +10,10 @@ import { index, layout, route, type RouteConfig, type RouteConfigEntry } from '@
  */
 
 function buildScopedChildRoutes(scopeId: string): RouteConfigEntry[] {
-  return [index('routes/home.tsx', { id: `${scopeId}-home` })];
+  return [
+    index('routes/home.tsx', { id: `${scopeId}-home` }),
+    route('*', 'routes/not-found.tsx', { id: `${scopeId}-splat` }),
+  ];
 }
 
 export default [

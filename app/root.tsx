@@ -1,26 +1,50 @@
 import type { ReactNode } from 'react';
 import {
-  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
+  useMatches,
   useRouteLoaderData,
+  type HeadersArgs,
 } from 'react-router';
+import type { PortalBootstrapVO } from '~/api/types';
+import { PortalErrorView } from '~/components/PortalErrorPages';
+import { BRAND_CONFIG } from '~/config/brand';
+import { cspNonceContext } from '~/lib/context.server';
+import { sanitizeSafeUrl } from '~/lib/safe-hast';
+import {
+  buildRuntimeBrandStyle,
+  buildThemeInitScript,
+  colorModeToMetaContent,
+  normalizePortalColorMode,
+} from '~/lib/theme';
 import type { Route } from './+types/root';
-import { BRAND_CONFIG } from './config/brand';
-import { cspNonceContext } from './lib/context.server';
 import './styles/index.css';
 
 /**
- * 门户根文档布局壳（最小 SSR 骨架）：
- * 透传每请求 cspNonce 至框架水合脚本，声明 Modern Web Guidance 规范的 <meta name="color-scheme">，
- * 全仓严格禁绝裸 HTML 注入。
+ * 门户根文档布局壳（SSR 零 Cookie 防闪烁 + 运行态 HSL 动态主色 + 严格 CSP nonce）：
+ * 1. 首屏 <meta name="color-scheme"> 仅由当前站点 defaultColorMode 决定，绝不读取访客 Cookie；
+ * 2. 紧随 <meta name="color-scheme"> 输出携带每请求 cspNonce 的极简防闪烁内联脚本（零 dangerouslySetInnerHTML）；
+ * 3. 当命中有效站点时，将确定性 HSL 派生的 8 项品牌自定义属性注入 <html style>，中性 404/503 保持默认令牌零泄漏。
  *
  * @author Ateng
  * @since 2027-01-01
  */
+
+const THEME_INIT_SCRIPT = buildThemeInitScript();
+
+interface MatchedBootstrapCarrier {
+  readonly bootstrap?: PortalBootstrapVO;
+}
+
+export function headers({ errorHeaders, loaderHeaders }: HeadersArgs): Headers {
+  if (errorHeaders && Array.from(errorHeaders.keys()).length > 0) {
+    return errorHeaders;
+  }
+  return loaderHeaders;
+}
 
 export function loader({ context }: Route.LoaderArgs) {
   return {
@@ -29,16 +53,37 @@ export function loader({ context }: Route.LoaderArgs) {
   };
 }
 
+function useMatchedBootstrap(): PortalBootstrapVO | undefined {
+  const matches = useMatches();
+  for (let index = matches.length - 1; index >= 0; index -= 1) {
+    const data = matches[index]?.loaderData as MatchedBootstrapCarrier | undefined;
+    if (data?.bootstrap) {
+      return data.bootstrap;
+    }
+  }
+  return undefined;
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const data = useRouteLoaderData<typeof loader>('root');
+  const bootstrap = useMatchedBootstrap();
+
   const cspNonce = data?.cspNonce || undefined;
+  const htmlLang = bootstrap?.currentLocale || 'zh-CN';
+  const defaultColorMode = normalizePortalColorMode(bootstrap?.defaultColorMode);
+  const metaColorScheme = colorModeToMetaContent(defaultColorMode);
+  const htmlDataTheme = defaultColorMode === 'system' ? undefined : defaultColorMode;
+  const runtimeBrandStyle = buildRuntimeBrandStyle(bootstrap?.themePrimaryColor);
+  const safeFaviconUrl = sanitizeSafeUrl(bootstrap?.faviconUrl, 'src');
 
   return (
-    <html lang="zh-CN">
+    <html lang={htmlLang} data-theme={htmlDataTheme} style={runtimeBrandStyle}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="color-scheme" content="light dark" />
+        <meta name="color-scheme" content={metaColorScheme} />
+        <script nonce={cspNonce}>{THEME_INIT_SCRIPT}</script>
+        {safeFaviconUrl ? <link rel="icon" href={safeFaviconUrl} /> : null}
         <Meta />
         <Links />
       </head>
@@ -56,16 +101,5 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const status = isRouteErrorResponse(error) ? error.status : 500;
-  const message = isRouteErrorResponse(error)
-    ? error.statusText || '请求的页面暂不可用'
-    : '服务暂时不可用，请稍后重试';
-
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col items-center justify-center px-6 py-16 text-center">
-      <p className="font-mono text-sm font-semibold text-portal-primary">{status}</p>
-      <h1 className="mt-3 text-2xl font-semibold text-portal-text-primary">{BRAND_CONFIG.shortName}</h1>
-      <p className="mt-2 text-sm text-portal-text-secondary">{message}</p>
-    </main>
-  );
+  return <PortalErrorView error={error} />;
 }

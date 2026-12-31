@@ -225,3 +225,30 @@ html[data-theme='dark'] {
   --solid-portal-code-bg: #0d1320;
   --solid-portal-code-fg: #e2e8f0;
 }
+
+/* 运行态浅/暗双 Logo 纯 CSS 自适应切换（零 JS 依赖，跟随 color-scheme 与 data-theme） */
+.portal-logo-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not(:has(> head > meta[name='color-scheme'][content='light']))
+    .portal-logo-light {
+    display: none;
+  }
+
+  :root:not([data-theme='light']):not(:has(> head > meta[name='color-scheme'][content='light']))
+    .portal-logo-dark {
+    display: block;
+  }
+}
+
+:root[data-theme='dark'] .portal-logo-light,
+:root:has(> head > meta[name='color-scheme'][content='dark']) .portal-logo-light {
+  display: none;
+}
+
+:root[data-theme='dark'] .portal-logo-dark,
+:root:has(> head > meta[name='color-scheme'][content='dark']) .portal-logo-dark {
+  display: block;
+}

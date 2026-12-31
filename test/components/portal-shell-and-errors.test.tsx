@@ -1,0 +1,364 @@
+// @vitest-environment happy-dom
+
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createRoutesStub, data, Outlet } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { PortalBootstrapVO } from '~/api/types';
+import { PortalErrorView, type PortalErrorPayload } from '~/components/PortalErrorPages';
+import { buildLiveUrlWithoutPreviewToken, PortalShell } from '~/components/PortalShell';
+import { ThemeSwitcher } from '~/components/ThemeSwitcher';
+import { getBuiltinPortalMessages } from '~/lib/i18n';
+import { compileMarkdownToSafeHast } from '~/lib/markdown.server';
+import { PORTAL_THEME_STORAGE_KEY } from '~/lib/theme';
+import HomeRoute from '~/routes/home';
+import type { PortalLayoutLoaderData } from '~/routes/portal-layout';
+
+/**
+ * 接缝二（页壳与降级页浏览器交互测试，基于 createRoutesStub + happy-dom）：
+ * 覆盖两级导航与下拉展开、语种切换保留路径上下文并遵循 Route Scope、
+ * 三态主题同步 <meta name="color-scheme">/data-theme/localStorage、
+ * @base-ui/react 移动导航抽屉无障碍开合、403 预览失效一键退出预览与首页联调视图渲染。
+ *
+ * @author Ateng
+ * @since 2027-01-01
+ */
+
+function makeSampleBootstrap(overrides: Partial<PortalBootstrapVO> = {}): PortalBootstrapVO {
+  return {
+    siteId: '1001',
+    siteCode: 'acme',
+    primaryDomain: 'www.acme.example.com',
+    defaultLocale: 'zh-CN',
+    currentLocale: 'zh-CN',
+    enabledLocales: ['zh-CN', 'en-US'],
+    siteName: '云升智造',
+    siteTagline: '企业级工业云与数字门户平台',
+    slogan: null,
+    seoTitleSuffix: '云升智造',
+    seoDescription: null,
+    seoKeywords: null,
+    themePrimaryColor: '#0F766E',
+    defaultColorMode: 'system',
+    logoUrl: null,
+    darkLogoUrl: null,
+    faviconUrl: null,
+    icpNumber: '浙ICP备20270008号-1',
+    icpUrl: 'https://beian.miit.gov.cn/',
+    policeNumber: '浙公网安备33010602000008号',
+    policeUrl: 'https://beian.mps.gov.cn/',
+    contactEmail: 'hello@acme.example.com',
+    contactPhone: '400-123-4567',
+    contactAddress: '杭州市西湖区',
+    copyrightText: '© 2027 云升智造',
+    footerSummary: '专注企业官网与内容协作基础设施。',
+    socialLinks: [],
+    headerNavs: [
+      {
+        id: '1',
+        parentId: '0',
+        position: 'HEADER',
+        title: '产品体系',
+        linkType: 'GROUP',
+        linkUrl: null,
+        openNewTab: false,
+        sort: 1,
+        visible: true,
+        children: [
+          {
+            id: '11',
+            parentId: '1',
+            position: 'HEADER',
+            title: '工业云平台',
+            linkType: 'INTERNAL',
+            linkUrl: '/products/cloud',
+            openNewTab: false,
+            sort: 1,
+            visible: true,
+            children: [],
+          },
+          {
+            id: '12',
+            parentId: '1',
+            position: 'HEADER',
+            title: '开发者社区',
+            linkType: 'EXTERNAL',
+            linkUrl: 'https://community.acme.example.com',
+            openNewTab: true,
+            sort: 2,
+            visible: true,
+            children: [],
+          },
+        ],
+      },
+      {
+        id: '2',
+        parentId: '0',
+        position: 'HEADER',
+        title: '帮助文档',
+        linkType: 'INTERNAL',
+        linkUrl: '/docs',
+        openNewTab: false,
+        sort: 2,
+        visible: true,
+        children: [],
+      },
+    ],
+    footerNavs: [
+      {
+        id: '20',
+        parentId: '0',
+        position: 'FOOTER',
+        title: '关于我们',
+        linkType: 'GROUP',
+        linkUrl: null,
+        openNewTab: false,
+        sort: 1,
+        visible: true,
+        children: [
+          {
+            id: '21',
+            parentId: '20',
+            position: 'FOOTER',
+            title: '公司介绍',
+            linkType: 'INTERNAL',
+            linkUrl: '/pages/about',
+            openNewTab: false,
+            sort: 1,
+            visible: true,
+            children: [],
+          },
+        ],
+      },
+    ],
+    leadEnabled: true,
+    leadCaptchaEnabled: true,
+    siteVersion: 1,
+    previewMode: false,
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
+  document.head.innerHTML = '<meta name="color-scheme" content="light dark">';
+});
+
+afterEach(() => {
+  window.localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
+});
+
+describe('PortalShell 页壳与多语种/抽屉交互', () => {
+  it('渲染两级导航下拉、双备案页脚并保持语种切换器遵循 Route Scope 保留内层路径上下文', async () => {
+    const bootstrap = makeSampleBootstrap({ currentLocale: 'zh-CN' });
+    const messages = getBuiltinPortalMessages('zh-CN');
+
+    const Stub = createRoutesStub([
+      {
+        path: '/s/:siteCode/*',
+        Component() {
+          return (
+            <PortalShell
+              bootstrap={bootstrap}
+              scope={{ siteCode: 'acme', locale: null }}
+              messages={messages}
+              previewMode={false}
+            >
+              <div>产品详情正文</div>
+            </PortalShell>
+          );
+        },
+      },
+    ]);
+
+    render(<Stub initialEntries={['/s/acme/products/cloud?tab=specs']} />);
+
+    // 1. 桌面端一级与二级导航展开
+    const docsLink = screen.getByRole('link', { name: '帮助文档' });
+    expect(docsLink).toHaveAttribute('href', '/s/acme/docs');
+
+    const dropdownTrigger = screen.getByRole('button', { name: '产品体系' });
+    fireEvent.click(dropdownTrigger);
+
+    await waitFor(() => {
+      const subItem = screen.getByRole('menuitem', { name: '工业云平台' });
+      expect(subItem).toHaveAttribute('href', '/s/acme/products/cloud');
+    });
+
+    // 2. 语种切换器保留当前 /products/cloud?tab=specs 与 /s/acme 作用域
+    const localeTrigger = screen.getByRole('button', { name: '切换语言' });
+    fireEvent.click(localeTrigger);
+
+    await waitFor(() => {
+      const enOption = screen.getByRole('menuitem', { name: /English/i });
+      expect(enOption).toHaveAttribute('href', '/s/acme/en-US/products/cloud?tab=specs');
+      const zhOption = screen.getByRole('menuitem', { name: /简体中文/i });
+      expect(zhOption).toHaveAttribute('href', '/s/acme/products/cloud?tab=specs');
+    });
+
+    // 3. 双备案页脚合规链接
+    const icpLink = screen.getByRole('link', { name: '浙ICP备20270008号-1' });
+    expect(icpLink).toHaveAttribute('target', '_blank');
+    expect(icpLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const policeLink = screen.getByRole('link', { name: '浙公网安备33010602000008号' });
+    expect(policeLink).toHaveAttribute('target', '_blank');
+    expect(policeLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('通过 @base-ui/react Dialog 移动抽屉无障碍展开并收起导航面板', async () => {
+    const bootstrap = makeSampleBootstrap();
+    const messages = getBuiltinPortalMessages('zh-CN');
+
+    const Stub = createRoutesStub([
+      {
+        path: '/',
+        Component() {
+          return (
+            <PortalShell
+              bootstrap={bootstrap}
+              scope={{ siteCode: null, locale: null }}
+              messages={messages}
+            >
+              <div>首页主体</div>
+            </PortalShell>
+          );
+        },
+      },
+    ]);
+
+    render(<Stub initialEntries={['/']} />);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    const openBtn = screen.getByRole('button', { name: '打开导航菜单' });
+    fireEvent.click(openBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '关闭导航菜单' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭导航菜单' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+});
+
+describe('ThemeSwitcher 三态主题切换', () => {
+  it('同步更新 <meta name="color-scheme">、html[data-theme] 与 localStorage，切回 system 时清除存储键', () => {
+    const messages = getBuiltinPortalMessages('zh-CN');
+
+    render(<ThemeSwitcher defaultColorMode="system" messages={messages} variant="segmented" />);
+
+    const darkRadio = screen.getByRole('radio', { name: '深色模式' });
+    const lightRadio = screen.getByRole('radio', { name: '浅色模式' });
+    const systemRadio = screen.getByRole('radio', { name: '跟随系统' });
+
+    fireEvent.click(darkRadio);
+    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(window.localStorage.getItem(PORTAL_THEME_STORAGE_KEY)).toBe('dark');
+
+    fireEvent.click(lightRadio);
+    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(window.localStorage.getItem(PORTAL_THEME_STORAGE_KEY)).toBe('light');
+
+    fireEvent.click(systemRadio);
+    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe(
+      'light dark',
+    );
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(window.localStorage.getItem(PORTAL_THEME_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe('403 预览失效页与首页底盘联调视图', () => {
+  it('403 预览失效页提供一键移除 previewToken 的线上正式版链接且保留其他查询参数', async () => {
+    expect(buildLiveUrlWithoutPreviewToken('/en-US/docs/start', '?previewToken=ptk_1&tab=api')).toBe(
+      '/en-US/docs/start?tab=api',
+    );
+
+    const Stub = createRoutesStub([
+      {
+        path: '/en-US/docs/start',
+        loader() {
+          throw data<PortalErrorPayload>(
+            {
+              kind: 'preview-403',
+              code: 131018,
+              neutral: true,
+              message: '预览令牌已失效',
+            },
+            { status: 403 },
+          );
+        },
+        Component: () => null,
+        ErrorBoundary({ error }) {
+          return <PortalErrorView error={error} />;
+        },
+      },
+    ]);
+
+    render(<Stub initialEntries={['/en-US/docs/start?previewToken=ptk_expired&tab=api']} />);
+
+    await waitFor(() => {
+      const visitLive = screen.getByRole('link', { name: '访问线上正式版' });
+      expect(visitLive).toHaveAttribute('href', '/en-US/docs/start?tab=api');
+    });
+  });
+
+  it('首页底盘联调视图同时呈现运行态站点品牌与 SafeMarkdownView 编译正文', async () => {
+    const bootstrap = makeSampleBootstrap();
+    const messages = getBuiltinPortalMessages('zh-CN');
+    const sampleDoc = await compileMarkdownToSafeHast(
+      '## 联调验证区块\n\n```ts\nexport const ready = true;\n```',
+    );
+
+    const layoutData: PortalLayoutLoaderData = {
+      scope: { siteCode: null, locale: null },
+      siteHostKey: 'host:www.acme.example.com',
+      bootstrap,
+      messages,
+      previewMode: false,
+    };
+
+    const Stub = createRoutesStub([
+      {
+        id: 'scope-root',
+        path: '/',
+        loader: () => layoutData,
+        Component() {
+          return (
+            <PortalShell
+              bootstrap={layoutData.bootstrap}
+              scope={layoutData.scope}
+              messages={layoutData.messages}
+            >
+              <Outlet />
+            </PortalShell>
+          );
+        },
+        children: [
+          {
+            index: true,
+            loader: () => ({ sampleDoc }),
+            Component: HomeRoute as never,
+          },
+        ],
+      },
+    ]);
+
+    render(<Stub initialEntries={['/']} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: '云升智造' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /联调验证区块/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '复制代码' })).toBeInTheDocument();
+    });
+  });
+});
