@@ -4,14 +4,22 @@ import compression from 'compression';
 import express, { type Express } from 'express';
 import { RouterContextProvider, type ServerBuild } from 'react-router';
 import type { ViteDevServer } from 'vite';
-import { cspNonceContext, runtimeConfigContext } from '../app/lib/context.server';
+import { PortalThreeDimCache } from '../app/lib/cache.server';
+import {
+  cspNonceContext,
+  portalCacheContext,
+  runtimeConfigContext,
+  trustedRequestMetaContext,
+} from '../app/lib/context.server';
 import type { PortalServerConfig } from './env';
+import { resolveTrustedRequestMeta } from './host';
+import { createScopedPortalProxyMiddleware } from './proxy';
 import { applySecurityHeaders, generateCspNonce } from './security';
 
 /**
  * 统一 Express 5 SSR 应用工厂：
  * 同时承接开发态（Vite middlewareMode）、生产运行态与进程内离线测试接缝，
- * 保障 /healthz、静态资源不可变缓存、每请求 cspNonce 安全响应头与流式 SSR 三态 100% 同源一致。
+ * 保障 /healthz、Scoped Portal Proxy、静态资源不可变缓存、每请求 cspNonce 安全头与三维缓存三态同源一致。
  *
  * @author Ateng
  * @since 2027-01-01
@@ -26,10 +34,18 @@ export interface CreatePortalAppOptions {
   readonly serverBuild?: ServerBuild | (() => Promise<ServerBuild>);
   /** 生产态客户端静态构建目录（默认 build/client） */
   readonly clientBuildDir?: string;
+  /** 可选自定义三维缓存实例（默认按当前应用实例隔离创建） */
+  readonly cache?: PortalThreeDimCache;
 }
 
 export function createPortalApp(options: CreatePortalAppOptions): Express {
   const { config, viteDevServer, serverBuild, clientBuildDir } = options;
+  const cache =
+    options.cache ??
+    new PortalThreeDimCache({
+      maxEntries: config.cacheMaxEntries,
+      defaultTtlMs: config.cacheTtlMs,
+    });
   const app = express();
 
   app.disable('x-powered-by');
@@ -52,7 +68,10 @@ export function createPortalApp(options: CreatePortalAppOptions): Express {
     next();
   });
 
-  // 3. 静态资源托管：开发态交由 Vite 中间件；生产态对带哈希 /assets 下发一年不可变强缓存且缺失直返 404
+  // 3. 受控同源代理（Scoped Portal Proxy）：严格白名单转发并前置阻断 /admin/**、/app/**、/open/**
+  app.use(createScopedPortalProxyMiddleware(config));
+
+  // 4. 静态资源托管：开发态交由 Vite 中间件；生产态对带哈希 /assets 下发一年不可变强缓存且缺失直返 404
   if (viteDevServer) {
     app.use(viteDevServer.middlewares);
   } else if (clientBuildDir) {
@@ -72,7 +91,7 @@ export function createPortalApp(options: CreatePortalAppOptions): Express {
     );
   }
 
-  // 4. 挂载 React Router v8 SSR 统一请求处理器，经原生 RouterContextProvider 注入每请求 cspNonce 与服务端配置
+  // 5. 挂载 React Router v8 SSR 统一请求处理器，经原生 RouterContextProvider 注入上下文
   const buildResolver: ServerBuild | (() => Promise<ServerBuild>) =
     serverBuild ??
     (viteDevServer
@@ -84,16 +103,18 @@ export function createPortalApp(options: CreatePortalAppOptions): Express {
     createRequestHandler({
       build: buildResolver,
       mode: config.isProduction ? 'production' : 'development',
-      getLoadContext: (_req, res) => {
+      getLoadContext: (req, res) => {
         const context = new RouterContextProvider();
         context.set(cspNonceContext, String(res.locals.cspNonce ?? ''));
         context.set(runtimeConfigContext, config);
+        context.set(trustedRequestMetaContext, resolveTrustedRequestMeta(req));
+        context.set(portalCacheContext, cache);
         return context;
       },
     }),
   );
 
-  // 5. 兜底异常处理（含 /assets 缺失 404 与未捕获异常防堆栈泄漏）
+  // 6. 兜底异常处理（含 /assets 缺失 404 与未捕获异常防堆栈泄漏）
   app.use(
     (
       err: { status?: number; statusCode?: number } | undefined,

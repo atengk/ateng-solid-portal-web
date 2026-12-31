@@ -1,0 +1,104 @@
+/**
+ * 门户内置静态双语 UI 词典与 ext-i18n 受控覆写合并工具（纯同构模块，零后端强依赖）。
+ * 后端开启 ext-i18n 时仅允许覆写以 `portal.` 开头的命名空间词条，严禁污染非门户系统键。
+ *
+ * @author Ateng
+ * @since 2027-01-01
+ */
+
+export type PortalUiMessages = Record<string, string>;
+
+const PORTAL_KEY_PREFIX = 'portal.';
+
+export const BUILTIN_ZH_CN_MESSAGES: Readonly<PortalUiMessages> = {
+  'portal.nav.home': '首页',
+  'portal.nav.products': '产品与方案',
+  'portal.nav.cases': '客户案例',
+  'portal.nav.news': '新闻与公告',
+  'portal.nav.docs': '帮助文档',
+  'portal.nav.downloads': '资料下载',
+  'portal.nav.contact': '联系咨询',
+  'portal.nav.search': '站内搜索',
+  'portal.theme.system': '跟随系统',
+  'portal.theme.light': '浅色模式',
+  'portal.theme.dark': '深色模式',
+  'portal.locale.switch': '切换语言',
+  'portal.preview.banner': '当前处于草稿预览模式，页面未缓存且禁止搜索引擎收录',
+  'portal.preview.exit': '退出预览',
+  'portal.error.notFoundTitle': '页面不存在或暂不可访问',
+  'portal.error.notFoundDesc': '请检查访问域名与路径是否正确，或返回站点首页继续浏览。',
+  'portal.error.previewExpiredTitle': '草稿预览令牌无效或已过期',
+  'portal.error.previewExpiredDesc': '请返回管理后台重新生成预览链接，或点击下方按钮访问线上正式页面。',
+  'portal.error.maintenanceTitle': '站点正在维护升级中',
+  'portal.error.maintenanceDesc': '我们正在进行例行升级维护，请稍后再试。',
+  'portal.error.unavailableTitle': '服务暂时不可用',
+  'portal.error.unavailableDesc': '门户内容服务正在启动或短暂波动，请稍后刷新重试。',
+  'portal.action.backHome': '返回首页',
+  'portal.action.retry': '刷新重试',
+  'portal.action.visitLive': '访问线上正式版',
+};
+
+export const BUILTIN_EN_US_MESSAGES: Readonly<PortalUiMessages> = {
+  'portal.nav.home': 'Home',
+  'portal.nav.products': 'Products',
+  'portal.nav.cases': 'Case Studies',
+  'portal.nav.news': 'News & Notices',
+  'portal.nav.docs': 'Documentation',
+  'portal.nav.downloads': 'Downloads',
+  'portal.nav.contact': 'Contact Us',
+  'portal.nav.search': 'Search',
+  'portal.theme.system': 'System',
+  'portal.theme.light': 'Light',
+  'portal.theme.dark': 'Dark',
+  'portal.locale.switch': 'Switch language',
+  'portal.preview.banner': 'Draft Preview Mode — Uncached and excluded from search indexing',
+  'portal.preview.exit': 'Exit Preview',
+  'portal.error.notFoundTitle': 'Page Not Found',
+  'portal.error.notFoundDesc': 'The requested domain or page could not be found or is currently unavailable.',
+  'portal.error.previewExpiredTitle': 'Preview Token Expired or Invalid',
+  'portal.error.previewExpiredDesc': 'Generate a new preview link from the admin console, or open the live page below.',
+  'portal.error.maintenanceTitle': 'Site Under Maintenance',
+  'portal.error.maintenanceDesc': 'We are performing scheduled maintenance. Please check back shortly.',
+  'portal.error.unavailableTitle': 'Service Temporarily Unavailable',
+  'portal.error.unavailableDesc': 'The portal content service is temporarily unreachable. Please try again shortly.',
+  'portal.action.backHome': 'Back to Home',
+  'portal.action.retry': 'Retry',
+  'portal.action.visitLive': 'Open Live Version',
+};
+
+/**
+ * 按语种返回内置静态基线词典（en* 命中英文，其余默认简体中文）。
+ */
+export function getBuiltinPortalMessages(locale: string | undefined | null): PortalUiMessages {
+  const lower = locale?.trim().toLowerCase() ?? 'zh-cn';
+  if (lower.startsWith('en')) {
+    return { ...BUILTIN_EN_US_MESSAGES };
+  }
+  return { ...BUILTIN_ZH_CN_MESSAGES };
+}
+
+/**
+ * 将后端 ext-i18n 返回的词条安全合并至静态基线：仅放行 `portal.` 前缀的非空字符串覆写。
+ */
+export function mergePortalI18nOverrides(
+  base: Readonly<PortalUiMessages>,
+  remoteMessages: Record<string, unknown> | undefined | null,
+): PortalUiMessages {
+  const merged: PortalUiMessages = { ...base };
+  if (!remoteMessages || typeof remoteMessages !== 'object') {
+    return merged;
+  }
+  for (const [key, value] of Object.entries(remoteMessages)) {
+    if (key.startsWith(PORTAL_KEY_PREFIX) && typeof value === 'string' && value.trim().length > 0) {
+      merged[key] = value;
+    }
+  }
+  return merged;
+}
+
+/**
+ * 词条读取辅助函数。
+ */
+export function translatePortal(messages: Readonly<PortalUiMessages>, key: string, fallback?: string): string {
+  return messages[key] ?? fallback ?? key;
+}

@@ -1,5 +1,7 @@
 import { createContext, type RouterContext } from 'react-router';
 import type { PortalServerConfig } from '../../server/env';
+import type { TrustedRequestMeta } from '../../server/host';
+import type { PortalThreeDimCache } from './cache.server';
 
 /**
  * React Router v8 服务端请求上下文键（基于 Symbol.for 锚定于 globalThis）：
@@ -12,10 +14,14 @@ import type { PortalServerConfig } from '../../server/env';
 
 const CSP_NONCE_SYMBOL = Symbol.for('ateng.solid.portal.context.cspNonce');
 const RUNTIME_CONFIG_SYMBOL = Symbol.for('ateng.solid.portal.context.runtimeConfig');
+const TRUSTED_META_SYMBOL = Symbol.for('ateng.solid.portal.context.trustedMeta');
+const PORTAL_CACHE_SYMBOL = Symbol.for('ateng.solid.portal.context.portalCache');
 
 type GlobalContextRegistry = typeof globalThis & {
   [CSP_NONCE_SYMBOL]?: RouterContext<string>;
   [RUNTIME_CONFIG_SYMBOL]?: RouterContext<PortalServerConfig | undefined>;
+  [TRUSTED_META_SYMBOL]?: RouterContext<TrustedRequestMeta | undefined>;
+  [PORTAL_CACHE_SYMBOL]?: RouterContext<PortalThreeDimCache | undefined>;
 };
 
 const registry = globalThis as GlobalContextRegistry;
@@ -28,3 +34,13 @@ export const cspNonceContext: RouterContext<string> =
 export const runtimeConfigContext: RouterContext<PortalServerConfig | undefined> =
   registry[RUNTIME_CONFIG_SYMBOL] ??
   (registry[RUNTIME_CONFIG_SYMBOL] = createContext<PortalServerConfig | undefined>(undefined));
+
+/** 经 Express PORTAL_TRUST_PROXY 裁决后的可信入站请求元数据上下文键 */
+export const trustedRequestMetaContext: RouterContext<TrustedRequestMeta | undefined> =
+  registry[TRUSTED_META_SYMBOL] ??
+  (registry[TRUSTED_META_SYMBOL] = createContext<TrustedRequestMeta | undefined>(undefined));
+
+/** 进程级（或每测试应用实例独立）三维 LRU + Single-Flight 缓存上下文键 */
+export const portalCacheContext: RouterContext<PortalThreeDimCache | undefined> =
+  registry[PORTAL_CACHE_SYMBOL] ??
+  (registry[PORTAL_CACHE_SYMBOL] = createContext<PortalThreeDimCache | undefined>(undefined));

@@ -1,9 +1,40 @@
-import { index, type RouteConfig } from '@react-router/dev/routes';
+import { index, layout, route, type RouteConfig, type RouteConfigEntry } from '@react-router/dev/routes';
 
 /**
- * React Router v8 声明式路由入口（最小可运行 SSR 骨架，后续切片扩展为 4 态共享 Route Scope）。
+ * 共享 4 态 Route Scope 路由定义：
+ * 由同一套业务子路由集合组合生成 `/`、`/:locale/**`、`/s/:siteCode/**`、`/s/:siteCode/:locale/**`，
+ * 后续 Spec 14C 新增业务路由仅需在 buildScopedChildRoutes 中登记一次即可自动覆盖全部 4 态。
  *
  * @author Ateng
  * @since 2027-01-01
  */
-export default [index('routes/home.tsx')] satisfies RouteConfig;
+
+function buildScopedChildRoutes(scopeId: string): RouteConfigEntry[] {
+  return [index('routes/home.tsx', { id: `${scopeId}-home` })];
+}
+
+export default [
+  // 1. 兜底站点编码 + 次语种作用域（/s/:siteCode/:locale/**）
+  route(
+    's/:siteCode/:locale',
+    'routes/portal-layout.tsx',
+    { id: 'scope-site-locale' },
+    buildScopedChildRoutes('site-locale'),
+  ),
+  // 2. 兜底站点编码默认语种作用域（/s/:siteCode/**）
+  route(
+    's/:siteCode',
+    'routes/portal-layout.tsx',
+    { id: 'scope-site' },
+    buildScopedChildRoutes('site'),
+  ),
+  // 3. 独立域名次语种作用域（/:locale/**，在 loader 中强校严格 BCP-47 格式）
+  route(
+    ':locale',
+    'routes/portal-layout.tsx',
+    { id: 'scope-locale' },
+    buildScopedChildRoutes('locale'),
+  ),
+  // 4. 独立域名默认语种作用域（/**）
+  layout('routes/portal-layout.tsx', { id: 'scope-root' }, buildScopedChildRoutes('root')),
+] satisfies RouteConfig;
