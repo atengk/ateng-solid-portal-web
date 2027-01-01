@@ -15,14 +15,14 @@
 | **浏览器同源代理客户端** | `app/api/proxy-client.ts` | `GET /portal/captcha` · `POST /portal/leads` · `GET /portal/downloads/:id/url` | `X-Portal-Site-Code`（仅 `/s/:siteCode/**`） | 仅走同源代理不经路由 `action` 中转、不伪造 `X-Portal-Host`、校验 Data URI 前缀与下载链接协议、识别应用层与网关双形态 `429 Retry-After` | `test/components/docs-downloads-contact.test.tsx` · `test/components/cross-channel-journeys.test.tsx` |
 | **`ext-i18n` 弱联动** | `app/lib/{i18n,i18n.server}.ts` | `GET /public/ext/i18n/bundle?lang=<locale>` | `PORTAL_I18N_TIMEOUT_MS`（`1500`） | `1.5s` 硬超时 + `60s` 负缓存静默回落内置 `zh-CN`/`en-US` 词典；仅合并 `portal.*` 键 | `test/server/cache-and-api.test.ts` |
 | **安全内容管线** | `app/lib/{safe-hast,markdown.server}.ts` · `app/components/SafeMarkdownView.tsx` | SSR `SafeHastRoot` + `toc[]` ➔ 客户端纯 `React.createElement` | `--solid-portal-code-*` · `--shiki-*` | `512KB` 容量护栏、收紧 `rehype-sanitize`、DOM Clobbering 守卫、20 语言单例 Shiki、`SHA-256` 256 篇 LRU、全仓零 `dangerouslySetInnerHTML` | `test/server/markdown-pipeline.test.ts` · `test/components/safe-markdown-view.test.tsx` |
-| **防闪烁主题、动效根壳与页壳** | `app/lib/theme.ts` · `app/root.tsx` · `app/components/{BrandMark,ThemeSwitcher,PortalShell,PortalErrorPages}.tsx` | `<meta name="color-scheme">` + `<script nonce>` + `<html style>` + 响应页壳与降级页 | `--solid-portal-primary-*` · `solid-portal:color-mode` · `BRAND_CONFIG` | 零 SSR Cookie 防 CDN 串缓存；HSL 派生 8 令牌且暗底对比度 `>= 4.5:1`；`MotionConfig(reducedMotion="user")` + `LazyMotion(domAnimation, strict)` + `sonner`；空导航回退标准 6 项业务入口、搜索图标与受 `leadEnabled` 门控的联系按钮；全错码防跨租户泄漏 | `test/server/error-matrix-and-theme.test.ts` · `test/components/portal-shell-and-errors.test.tsx` |
+| **防闪烁主题、动效根壳与页壳** | `app/lib/theme.ts` · `app/root.tsx` · `app/components/{BrandMark,ThemeSwitcher,PortalShell,PortalErrorPages}.tsx` · `public/favicon.svg` | `<meta name="color-scheme">` + `<script nonce>` + `<html style>` + 响应页壳与降级页 | `--solid-portal-primary-*` · `solid-portal:color-mode` · `BRAND_CONFIG`（含 `faviconSrc` 与 503 自定义 Logo 槽位） | 零 SSR Cookie 防 CDN 串缓存；HSL 派生 8 令牌且暗底对比度 `>= 4.5:1`；`MotionConfig(reducedMotion="user")` + `LazyMotion(domAnimation, strict)` + `sonner`；空导航回退标准 6 项业务入口、搜索图标与受 `leadEnabled` 门控的联系按钮；全错码防跨租户泄漏 | `test/server/error-matrix-and-theme.test.ts` · `test/components/portal-shell-and-errors.test.tsx` |
 | **10 类受控首页区块** | `app/routes/home.tsx` · `app/components/{PortalHomeBlocks,PortalEntryCards}.tsx` · `app/lib/{icons,portal-content}.ts` | `/`（4 态共享）· `GET /portal/home` | 10 类白名单 `blockType` · 静态线性图标白名单 | 首屏 Hero 零 `opacity: 0`、无配图零硬编码框架图、未知 `blockType` 静默忽略、`<details>` 原生 FAQ 双向展开收起、`HOME` 草稿预览与 `Organization`+`WebSite`+`FAQPage` JSON-LD | `test/server/home-blocks-ssr.test.ts` · `test/components/home-blocks.test.tsx` |
 | **5 大内容频道与搜索** | `app/routes/{products,products-detail,cases,cases-detail,news,news-detail,pages-detail,search}.tsx` · `app/components/PortalChannelPrimitives.tsx` | `/products{,/:slug}` · `/cases{,/:slug}` · `/news{,/:slug}` · `/pages/:slug` · `/search` | `extraI18n.{specs,metrics}` · `?type=NOTICE` | 并行 `size=50` 缓存聚合稳定分类胶囊；`/news/:slug` 承接 `NEWS`/`NOTICE`（含预览态 `131018` 安全回探 `NOTICE`）；`/search` 纯 React 安全高亮 + `private, no-store` + `noindex` | `test/server/channels-and-search-ssr.test.ts` · `test/components/channels-and-search.test.tsx` |
 | **帮助文档、资料下载与商务留资** | `app/routes/{docs,docs-detail,downloads,contact}.tsx` | `/docs` · `/docs/:slug` · `/downloads` · `/contact` | `?product=` · `?type=` · `utm_*` · `websiteTrap` | `/docs` `302` 跳转首篇（空树呈空态）、`/docs/:slug` 三栏阅读与预览左树降级；`/downloads` 签链直下与即时刷新下载数；`/contact` `private, no-store`、Zod v4 手机/邮箱至少一项 + 国际 E.164、验证码客户端懒拉、`131012`/`131013`/`131014`/`131015`/双形态 `429`/`40003`/`413` 与雪花回执 | `test/server/docs-downloads-contact-ssr.test.ts` · `test/components/docs-downloads-contact.test.tsx` · `test/components/cross-channel-journeys.test.tsx` |
 | **零反射真 SEO 与站点地图** | `app/lib/seo.ts` · `app/routes/{sitemap-xml,robots-txt}.ts` | `GET /sitemap.xml` · `GET /robots.txt` · 全路由 `meta()` | `Canonical Public Origin`（`primaryDomain` ➔ `PORTAL_PUBLIC_ORIGIN`） | 绝不反射入站 `Host`/`X-Forwarded-Host`；`schema-dts` + React Router 原生 `script:ld+json` 自动转义 `<`；未绑主域或副域名 `/robots.txt` 默认 `Disallow: /` 护主域权重 | `test/server/seo-and-resources.test.ts` |
 | **容器与治理守卫** | `deploy/docker/Dockerfile` · `deploy/compose/` · `.github/workflows/{ci,release}.yml` · `eslint.config.mjs` · `.githooks/` | `8080 -> 28004` · GHCR + ACR 双架构 | `BASE_IMAGE_REGISTRY` · `APP_PORT` · `NODE_OPTIONS` | 非 root UID `1001`、`pnpm deploy --prod` 零 devDep、Node 原生 `fetch` `/healthz`、ESLint 五条硬禁令（含禁全量 `motion.*`）与全仓源码静态扫描守卫 | `test/guards/eslint-bans.test.ts` |
 
-> **当前交付状态说明**：本仓库已完成 `Spec 14B`（独立建仓与 SSR 安全底盘）与 `Spec 14C`（10 类受控首页区块、8 大业务频道、流式代理、零反射真 SEO 与 `/sitemap.xml` + `/robots.txt` 全量业务闭环）全部代码与离线测试资产交付；根仓全工作区编排（`solid.sh` / Compose `profiles: ["portal"]`）、32 档黑盒 E2E 与脚手架脱壳 `SCHEMA_VERSION = '1.6'` 归属后续 `Spec 14D`。
+> **当前交付状态说明**：本仓库已完成第六阶段 `Spec 14B`（独立建仓与 SSR 安全底盘）、`Spec 14C`（10 类受控首页区块、8 大业务频道、流式代理、零反射真 SEO 与 `/sitemap.xml` + `/robots.txt` 全量业务闭环）及 `Spec 14D`（工作区 `solid.sh` 托管、根仓 Compose `profiles: ["portal"]`、32 档黑盒 E2E、脚手架脱壳 `SCHEMA_VERSION = '1.6'` 单仓分发与生产反代部署手册）全量工程与 1:1 文档闭环。
 
 ---
 
@@ -177,10 +177,21 @@ curl -i http://127.0.0.1:28004/healthz
 
 - **镜像边界**：Builder 阶段通过 `pnpm --filter=. deploy --prod --legacy /prod` 剥离全部开发依赖，运行阶段基于 `${BASE_IMAGE_REGISTRY}/library/node:22-alpine` 以 `USER 1001:1001` 启动 `node build/server-entry.mjs`，`HEALTHCHECK` 仅使用 Node 原生 `fetch` 探测 `http://127.0.0.1:8080/healthz`（零 `curl`/`wget` 依赖）。
 
-### 6.2 GitHub Actions 双工作流
+### 6.2 GitHub Actions 双工作流与生产反代部署手册
 
 - **持续集成（[`.github/workflows/ci.yml`](./.github/workflows/ci.yml)）**：PR 标题校验 ➔ 变更路径短路 ➔ `main` 锁版守卫 ➔ 四合一门禁与生态安全扫描 ➔ `docker-smoke`（真实构建镜像、验证 `/healthz` 返回 `200 ok`、容器进程 UID 为 `1001` 且零残留开发依赖）➔ 终审汇总。
-- **自动化发版（[`.github/workflows/release.yml`](./.github/workflows/release.yml)）**：前置门禁 ➔ 打包独立 SSR 部署包（`ateng-solid-portal-web-<tag>.tar.gz` + `checksums.txt`）➔ `git-cliff` 与 GitHub Release ➔ GHCR 双架构（`linux/amd64,linux/arm64`，`provenance: false` / `sbom: false`）➔ 非阻断 `crane v0.22.1` 按 Digest 同步阿里云 ACR ➔ 非阻断 SSH 执行 `${DEPLOY_DIR}/deploy.sh update portal-web`。
+- **自动化发版（[`.github/workflows/release.yml`](./.github/workflows/release.yml)）**：前置门禁 ➔ 打包独立 SSR 部署包（`ateng-solid-portal-web-<tag>.tar.gz` + `checksums.txt`）➔ `git-cliff` 与 GitHub Release ➔ GHCR 双架构（`linux/amd64,linux/arm64`，`provenance: false` / `sbom: false`）➔ 非阻断 `crane v0.22.1` 按 Digest 同步阿里云 ACR ➔ 非阻断 SSH 执行 `${DEPLOY_DIR}/deploy.sh update portal-web`（未启用 `COMPOSE_PROFILES=portal` 时静默退出 `0`）。
+- **生产反代、双跳限流与公网签收手册**：详见 [`docs/deployment.md`](./docs/deployment.md)（包含根仓 Compose `profiles: ["portal"]` 启用、Nginx/Caddy HTTPS 配置模板、双跳真实 IP 限流与多租户自定义域名签收清单）。
+
+### 6.3 聚合根工作区联动与单仓白标脱壳（Schema `v1.6`）
+
+- **聚合根工作区全栈脚本**：在聚合根仓可执行 `bash scripts/solid.sh start|stop|status|build|check portal-web`（别名 `portal`，自动校验 `build/server-entry.mjs` 与 `/healthz` `200` 探活），并支持 `bash scripts/solid.sh test all --mode monolith|cloud --suite ext-portal|portal` 运行 32 档黑盒双驱动 E2E。
+- **独立单仓白标脱壳**：本仓内置由根仓 `scripts/workspace.sh sync-tools` 单向分发的零依赖脱壳工具（[`scripts/customize.sh`](./scripts/customize.sh) 与 `scripts/customize/adapters/portal-web.mjs`），自动正交探测 `single-portal-web` 上下文，支持 `full` / `brand` 模式改写 `app/config/brand.ts`、`--solid-portal-*` 双态主色围栏、Logo / Favicon 槽位与环境模板（未传 `--portal-origin` 时显式留空以守住零反射 SEO 基线，严格保护 `.env.local` / `.env.*.local` 与 `pnpm-lock.yaml`）：
+  ```bash
+  bash scripts/customize.sh --mode full --topology single \
+    --slug YOUR_SLUG --brand "YOUR_BRAND" --portal-title "YOUR_SITE_TITLE" \
+    --primary-color "#0f766e" --dry-run
+  ```
 
 ---
 
@@ -220,7 +231,7 @@ curl -i http://127.0.0.1:28004/healthz
 
 ## 8. 文档与治理导航
 
-- 领域词汇表与仓内 ADR：[`CONTEXT.md`](./CONTEXT.md) · [`docs/adr/README.md`](./docs/adr/README.md) · [`ADR-0001`](./docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md) · [`ADR-0002`](./docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md)
+- 领域词汇表、部署手册与仓内 ADR：[`CONTEXT.md`](./CONTEXT.md) · [`docs/deployment.md`](./docs/deployment.md) · [`docs/adr/README.md`](./docs/adr/README.md) · [`ADR-0001`](./docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md) · [`ADR-0002`](./docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md)
 - AI Agent 协作规范与索引：[`AGENTS.md`](./AGENTS.md) · [`llms.txt`](./llms.txt)
 - 根仓同步公共规约：[`docs/agents/contracts.md`](./docs/agents/contracts.md) · [`docs/agents/coding-standards.md`](./docs/agents/coding-standards.md) · [`docs/agents/documentation-specification.md`](./docs/agents/documentation-specification.md) · [`docs/agents/foundation-first-gate.md`](./docs/agents/foundation-first-gate.md)
 - 社区治理：[`CONTRIBUTING.md`](./CONTRIBUTING.md) · [`SECURITY.md`](./SECURITY.md) · [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) · [`LICENSE`](./LICENSE)

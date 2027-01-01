@@ -11,8 +11,9 @@
 - [docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md](./docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md): 单一 Express 入口、互斥站点缓存与 SafeHast 安全管线决策
 - [docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md](./docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md): 零反射 SEO 收敛矩阵、浏览器代理直连交互流与 `/news/:slug` 双类型探测决策
 
-## 容器交付与自动化流水线
+## 容器交付、生产部署与自动化流水线
 
+- [docs/deployment.md](./docs/deployment.md): 单应用与根仓 Compose `profiles: ["portal"]` 启用、Nginx/Caddy 外层 HTTPS 双跳反代模板、双跳真实 IP 限流、多租户自定义域名绑定、单仓脱壳与公网签收清单
 - [deploy/docker/Dockerfile](./deploy/docker/Dockerfile): 单进程非 root（UID 1001）多阶段生产镜像构建定义
 - [deploy/compose/compose.yaml](./deploy/compose/compose.yaml): 子仓单应用独立 Compose 编排（映射 `28004:8080`）
 - [deploy/compose/.env.example](./deploy/compose/.env.example): 容器编排零明文环境变量模板
