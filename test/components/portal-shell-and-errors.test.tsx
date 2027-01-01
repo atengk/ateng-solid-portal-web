@@ -3,12 +3,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRoutesStub, data, Outlet } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { PortalBootstrapVO } from '~/api/types';
+import type { PortalBootstrapVO, PortalHomeVO } from '~/api/types';
 import { PortalErrorView, type PortalErrorPayload } from '~/components/PortalErrorPages';
 import { buildLiveUrlWithoutPreviewToken, PortalShell } from '~/components/PortalShell';
 import { ThemeSwitcher } from '~/components/ThemeSwitcher';
 import { getBuiltinPortalMessages } from '~/lib/i18n';
-import { compileMarkdownToSafeHast } from '~/lib/markdown.server';
 import { PORTAL_THEME_STORAGE_KEY } from '~/lib/theme';
 import HomeRoute from '~/routes/home';
 import type { PortalLayoutLoaderData } from '~/routes/portal-layout';
@@ -447,12 +446,33 @@ describe('403 预览失效页与首页底盘联调视图', () => {
     });
   });
 
-  it('首页底盘联调视图同时呈现运行态站点品牌与 SafeMarkdownView 编译正文', async () => {
+  it('正式首页路由同时呈现运行态站点页壳与受控结构化区块内容', async () => {
     const bootstrap = makeSampleBootstrap();
     const messages = getBuiltinPortalMessages('zh-CN');
-    const sampleDoc = await compileMarkdownToSafeHast(
-      '## 联调验证区块\n\n```ts\nexport const ready = true;\n```',
-    );
+    const homeData: PortalHomeVO = {
+      siteId: '1001',
+      siteCode: 'acme',
+      currentLocale: 'zh-CN',
+      siteVersion: 1,
+      previewMode: false,
+      blocks: [
+        {
+          id: 'blk-hero',
+          blockType: 'hero',
+          blockCode: 'home-hero',
+          status: 'PUBLISHED',
+          sort: 1,
+          localeCode: 'zh-CN',
+          title: '云升智造数字化门户',
+          subtitle: '面向工业企业的稳定多租户官网基座',
+          config: {},
+          content: {
+            primaryCta: { label: '预约演示', href: '/contact' },
+          },
+          embeddedItems: [],
+        },
+      ],
+    };
 
     const layoutData: PortalLayoutLoaderData = {
       scope: { siteCode: null, locale: null },
@@ -460,6 +480,7 @@ describe('403 预览失效页与首页底盘联调视图', () => {
       bootstrap,
       messages,
       previewMode: false,
+      canonicalOrigin: 'https://www.acme.example.com',
     };
 
     const Stub = createRoutesStub([
@@ -481,7 +502,7 @@ describe('403 预览失效页与首页底盘联调视图', () => {
         children: [
           {
             index: true,
-            loader: () => ({ sampleDoc }),
+            loader: () => ({ home: homeData }),
             Component: HomeRoute as never,
           },
         ],
@@ -491,9 +512,10 @@ describe('403 预览失效页与首页底盘联调视图', () => {
     render(<Stub initialEntries={['/']} />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: '云升智造' })).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 2, name: /联调验证区块/ })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '复制代码' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 1, name: '云升智造数字化门户' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '预约演示' })).toHaveAttribute('href', '/contact');
     });
   });
 });

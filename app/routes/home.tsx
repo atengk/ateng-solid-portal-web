@@ -1,75 +1,191 @@
-import { Globe, Layers, Palette, ShieldCheck } from 'lucide-react';
-import { useMatches } from 'react-router';
-import { SafeMarkdownView } from '~/components/SafeMarkdownView';
-import { BRAND_CONFIG } from '~/config/brand';
-import { getBuiltinPortalMessages, translatePortal } from '~/lib/i18n';
-import { compileMarkdownToSafeHast } from '~/lib/markdown.server';
+import { data, useMatches, type HeadersArgs } from 'react-router';
+import { createPortalServerClient } from '~/api/client.server';
 import {
+  EXT_PORTAL_ERROR_CODES,
+  isNeutralSiteUnavailableError,
+  PortalApiError,
+} from '~/api/errors';
+import type { PortalHomeVO } from '~/api/types';
+import type { PortalErrorPayload } from '~/components/PortalErrorPages';
+import { PortalHomeBlocks } from '~/components/PortalHomeBlocks';
+import { PortalThreeDimCache } from '~/lib/cache.server';
+import {
+  portalCacheContext,
+  runtimeConfigContext,
+  trustedRequestMetaContext,
+} from '~/lib/context.server';
+import { getBuiltinPortalMessages } from '~/lib/i18n';
+import { collectHomeFaqItems } from '~/lib/portal-content';
+import {
+  normalizeRouteLocaleSegment,
+  normalizeRouteSiteCodeSegment,
+  type RouteScope,
+} from '~/lib/route-scope';
+import {
+  buildFaqPageJsonLd,
   buildOrganizationJsonLd,
   buildPortalMeta,
   buildWebSiteJsonLd,
   extractPortalLayoutMatch,
+  type PortalJsonLdNode,
 } from '~/lib/seo';
-import { normalizePortalColorMode } from '~/lib/theme';
+import { parseServerRuntimeConfig } from '../../server/env';
 import type { Route } from './+types/home';
 import type { PortalLayoutLoaderData } from './portal-layout';
 
 /**
- * 门户底盘首页联调验证视图：
- * 汇合 portal-layout 实时 /portal/bootstrap 多租户站点引导数据与服务端 Safe Content Pipeline
- * 编译结果，直观呈现当前运行态品牌、多语种导航状态与 <SafeMarkdownView> 安全高亮联调块。
+ * 生产级多租户企业官网首页路由（替换底盘联调验证页）：
+ * 1. `loader` 经三维缓存客户端调用 `GET /portal/home`（自动继承 4 态 Route Scope、互斥 Site Host Key 与可选 previewToken）；
+ * 2. 携带有效 `HOME` 预览令牌时渲染后台草稿态启用区块并严格下发 `private, no-store` + `noindex`，令牌失效精准落入 403；
+ * 3. `meta()` 输出首页标题、描述、Open Graph / Twitter Card、权威 Canonical、全启用语种 `hreflang`/`x-default`
+ *    及 `Organization` + `WebSite`（含当前语种站内搜索 `SearchAction`）+ 条件 `FAQPage` 原生转义 JSON-LD。
  *
  * @author Ateng
  * @since 2027-01-01
  */
 
-const VERIFICATION_MARKDOWN_ZH = [
-  '## 安全内容管线联调验证',
-  '本区块由服务端 `compileMarkdownToSafeHast()` 预编译为精简 `SafeHastRoot` 并在浏览器端由 `<SafeMarkdownView>` 纯 `React.createElement` 递归渲染，全仓零裸 HTML 注入、零客户端 Shiki WASM 下载。',
-  '### 多租户 SSR 底盘基线',
-  '| 能力项 | 运行态约束 | 状态 |\n| :--- | :--- | :---: |\n| Site Host Key | `host:` 与 `site:` 严格互斥 | 已就绪 |\n| 三维双模缓存 | LRU + Single-Flight + ETag 304 | 已就绪 |\n| 主题防闪烁 | 零 SSR Cookie + `cspNonce` 首绘同步 | 已就绪 |',
-  '### Shiki CSS Variables 双主题高亮',
-  '```ts\nimport { compileMarkdownToSafeHast } from "~/lib/markdown.server";\n\nexport async function loadArticle(markdown: string) {\n  return compileMarkdownToSafeHast(markdown);\n}\n```',
-  '```bash\npnpm run typecheck && pnpm run lint && pnpm run build\n```',
-  '参考架构规格：[React Router 文档](https://reactrouter.com/) · [站内根入口](/)',
-].join('\n\n');
+const PRIVATE_NO_STORE = 'private, no-store';
+const NOINDEX_HEADER = 'noindex, nofollow';
 
-const VERIFICATION_MARKDOWN_EN = [
-  '## Safe Content Pipeline Verification',
-  'Compiled exclusively on the server into a lean `SafeHastRoot` and rendered via pure `React.createElement` in `<SafeMarkdownView>` with zero raw HTML injection and zero client-side Shiki WASM payload.',
-  '### Multi-Tenant SSR Chassis Baseline',
-  '| Capability | Runtime Invariant | Status |\n| :--- | :--- | :---: |\n| Site Host Key | Mutual exclusion between `host:` and `site:` | Ready |\n| 3D Dual-Mode Cache | LRU + Single-Flight + ETag 304 | Ready |\n| Anti-FOUC Theme | Zero SSR Cookie + `cspNonce` pre-paint sync | Ready |',
-  '### Shiki CSS Variables Dual-Theme Highlighting',
-  '```ts\nimport { compileMarkdownToSafeHast } from "~/lib/markdown.server";\n\nexport async function loadArticle(markdown: string) {\n  return compileMarkdownToSafeHast(markdown);\n}\n```',
-  '```bash\npnpm run typecheck && pnpm run lint && pnpm run build\n```',
-  'Reference: [React Router Docs](https://reactrouter.com/) · [Portal Home](/)',
-].join('\n\n');
+export interface HomeRouteLoaderData {
+  readonly home: PortalHomeVO;
+}
 
-export function meta({ matches }: Route.MetaArgs) {
+export function headers({ errorHeaders, loaderHeaders, parentHeaders }: HeadersArgs): Headers {
+  if (errorHeaders && Array.from(errorHeaders.keys()).length > 0) {
+    return errorHeaders;
+  }
+  const merged = new Headers(parentHeaders);
+  loaderHeaders.forEach((value, key) => {
+    merged.set(key, value);
+  });
+  return merged;
+}
+
+export function meta({ matches, loaderData }: Route.MetaArgs) {
   const layout = extractPortalLayoutMatch(matches);
   const bootstrap = layout?.bootstrap;
   const canonicalOrigin = layout?.canonicalOrigin;
+
+  const jsonLd: PortalJsonLdNode[] = [
+    buildOrganizationJsonLd({ bootstrap, canonicalOrigin }),
+    buildWebSiteJsonLd({ bootstrap, canonicalOrigin }),
+  ];
+
+  // 当首页存在启用且非空的 faq 区块时，自动追加标准 FAQPage JSON-LD 结构化数据
+  const blocks = loaderData?.home?.blocks ?? [];
+  const faqItems = collectHomeFaqItems(blocks);
+  const faqJsonLd = buildFaqPageJsonLd(faqItems);
+  if (faqJsonLd) {
+    jsonLd.push(faqJsonLd);
+  }
 
   return buildPortalMeta({
     bootstrap,
     scope: layout?.scope,
     canonicalOrigin,
-    previewMode: layout?.previewMode,
+    previewMode: Boolean(layout?.previewMode || loaderData?.home?.previewMode),
     innerPath: '/',
     isHome: true,
-    jsonLd: [
-      buildOrganizationJsonLd({ bootstrap, canonicalOrigin }),
-      buildWebSiteJsonLd({ bootstrap, canonicalOrigin }),
-    ],
+    jsonLd,
   });
 }
 
-export async function loader({ params }: Route.LoaderArgs) {
-  const isEnglish = params.locale?.toLowerCase().startsWith('en') ?? false;
-  const sampleDoc = await compileMarkdownToSafeHast(
-    isEnglish ? VERIFICATION_MARKDOWN_EN : VERIFICATION_MARKDOWN_ZH,
-  );
-  return { sampleDoc };
+function buildErrorHeaders(status: number, retryAfterSeconds?: number): HeadersInit {
+  return {
+    'Cache-Control': PRIVATE_NO_STORE,
+    'X-Robots-Tag': NOINDEX_HEADER,
+    ...(status === 503 && retryAfterSeconds ? { 'Retry-After': String(retryAfterSeconds) } : {}),
+  };
+}
+
+export async function loader({ request, params, context }: Route.LoaderArgs) {
+  const url = new URL(request.url);
+  const validSiteCode = normalizeRouteSiteCodeSegment(params.siteCode);
+  const validLocale = normalizeRouteLocaleSegment(params.locale);
+  const previewToken = url.searchParams.get('previewToken')?.trim() || null;
+
+  const config = context.get(runtimeConfigContext) ?? parseServerRuntimeConfig();
+  const cache =
+    context.get(portalCacheContext) ??
+    new PortalThreeDimCache({
+      maxEntries: config.cacheMaxEntries,
+      defaultTtlMs: config.cacheTtlMs,
+    });
+  const requestMeta = context.get(trustedRequestMetaContext);
+
+  const client = createPortalServerClient({
+    config,
+    cache,
+    requestMeta,
+    siteCode: validSiteCode,
+    locale: validLocale,
+    previewToken,
+    traceId: request.headers.get('x-trace-id'),
+  });
+
+  let home: PortalHomeVO;
+  try {
+    home = await client.getHome();
+  } catch (err) {
+    if (err instanceof PortalApiError) {
+      if (err.code === EXT_PORTAL_ERROR_CODES.PREVIEW_TOKEN_INVALID) {
+        throw data<PortalErrorPayload>(
+          {
+            kind: 'preview-403',
+            code: err.code,
+            neutral: false,
+            message: err.message,
+            traceId: err.traceId,
+          },
+          { status: 403, headers: buildErrorHeaders(403) },
+        );
+      }
+      if (err.code === EXT_PORTAL_ERROR_CODES.SITE_MAINTENANCE) {
+        throw data<PortalErrorPayload>(
+          {
+            kind: 'maintenance-503',
+            code: err.code,
+            neutral: true,
+            retryAfterSeconds: 300,
+            message: err.message,
+            traceId: err.traceId,
+          },
+          { status: 503, headers: buildErrorHeaders(503, 300) },
+        );
+      }
+      if (isNeutralSiteUnavailableError(err)) {
+        throw data<PortalErrorPayload>(
+          {
+            kind: 'neutral-404',
+            code: err.code,
+            neutral: true,
+            message: err.message,
+            traceId: err.traceId,
+          },
+          { status: 404, headers: buildErrorHeaders(404) },
+        );
+      }
+    }
+    throw data<PortalErrorPayload>(
+      {
+        kind: 'unavailable-503',
+        code: 503,
+        neutral: true,
+        retryAfterSeconds: 60,
+        message: '门户首页内容服务暂时不可用',
+      },
+      { status: 503, headers: buildErrorHeaders(503, 60) },
+    );
+  }
+
+  const responseHeaders = new Headers();
+  if (home.previewMode || previewToken) {
+    responseHeaders.set('Cache-Control', PRIVATE_NO_STORE);
+    responseHeaders.set('X-Robots-Tag', NOINDEX_HEADER);
+  }
+
+  return data<HomeRouteLoaderData>({ home }, { status: 200, headers: responseHeaders });
 }
 
 function usePortalLayoutData(): PortalLayoutLoaderData | undefined {
@@ -86,125 +202,15 @@ function usePortalLayoutData(): PortalLayoutLoaderData | undefined {
 export default function HomeRoute({ loaderData }: Route.ComponentProps) {
   const layoutData = usePortalLayoutData();
   const bootstrap = layoutData?.bootstrap;
+  const scope: RouteScope = layoutData?.scope ?? { siteCode: null, locale: null };
   const messages = layoutData?.messages ?? getBuiltinPortalMessages(bootstrap?.currentLocale);
 
-  const brandName = bootstrap?.siteName?.trim() || BRAND_CONFIG.shortName;
-  const tagline =
-    bootstrap?.siteTagline?.trim() || bootstrap?.slogan?.trim() || BRAND_CONFIG.metaDescription;
-  const colorMode = normalizePortalColorMode(bootstrap?.defaultColorMode);
-  const primaryHex = bootstrap?.themePrimaryColor?.trim() || BRAND_CONFIG.primaryColorLight;
-  const copyLabel = translatePortal(messages, 'portal.code.copy', '复制代码');
-  const copiedLabel = translatePortal(messages, 'portal.code.copied', '已复制');
-  const copyFailedLabel = translatePortal(messages, 'portal.code.copyFailed', '复制失败');
-
-  const sampleDoc = loaderData.sampleDoc;
-
   return (
-    <div className="space-y-10">
-      {/* 1. 运行态站点品牌与 SSR 引导概览 */}
-      <section className="rounded-xl border border-portal-border bg-portal-surface p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center rounded-full border border-portal-primary-border bg-portal-primary-soft px-2.5 py-0.5 font-mono font-medium text-portal-primary">
-            {bootstrap?.siteCode ?? 'default'}
-          </span>
-          <span className="inline-flex items-center rounded-full border border-portal-border bg-portal-canvas px-2.5 py-0.5 font-mono text-portal-text-secondary">
-            {bootstrap?.currentLocale ?? 'zh-CN'}
-          </span>
-          {layoutData?.siteHostKey ? (
-            <span className="inline-flex items-center rounded-full border border-portal-border bg-portal-canvas px-2.5 py-0.5 font-mono text-portal-text-muted">
-              {layoutData.siteHostKey}
-            </span>
-          ) : null}
-        </div>
-
-        <h1 className="mt-4 text-3xl font-semibold tracking-tight text-portal-text-primary sm:text-4xl">
-          {brandName}
-        </h1>
-        <p className="mt-3 max-w-3xl text-base leading-7 text-portal-text-secondary">{tagline}</p>
-
-        {/* 运行态关键参数卡片矩阵 */}
-        <dl className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-portal-border-light bg-portal-canvas p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-portal-text-muted">
-              <Palette aria-hidden="true" className="h-3.5 w-3.5 text-portal-primary" />
-              <span>动态主色与色彩模式</span>
-            </dt>
-            <dd className="mt-2 flex items-center gap-2 font-mono text-sm font-semibold text-portal-text-primary">
-              <span
-                aria-hidden="true"
-                className="inline-block h-3.5 w-3.5 rounded-full border border-portal-border bg-portal-primary"
-              />
-              <span>{primaryHex}</span>
-              <span className="text-xs font-normal text-portal-text-muted">({colorMode})</span>
-            </dd>
-          </div>
-
-          <div className="rounded-lg border border-portal-border-light bg-portal-canvas p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-portal-text-muted">
-              <Globe aria-hidden="true" className="h-3.5 w-3.5 text-portal-primary" />
-              <span>启用语种</span>
-            </dt>
-            <dd className="mt-2 truncate font-mono text-sm font-semibold text-portal-text-primary">
-              {(bootstrap?.enabledLocales ?? ['zh-CN']).join(' / ')}
-            </dd>
-          </div>
-
-          <div className="rounded-lg border border-portal-border-light bg-portal-canvas p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-portal-text-muted">
-              <Layers aria-hidden="true" className="h-3.5 w-3.5 text-portal-primary" />
-              <span>页头导航项</span>
-            </dt>
-            <dd className="mt-2 font-mono text-sm font-semibold text-portal-text-primary">
-              {bootstrap?.headerNavs.length ?? 0} 项
-            </dd>
-          </div>
-
-          <div className="rounded-lg border border-portal-border-light bg-portal-canvas p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-portal-text-muted">
-              <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-portal-primary" />
-              <span>安全渲染管线</span>
-            </dt>
-            <dd className="mt-2 font-mono text-sm font-semibold text-portal-text-primary">
-              SafeHast · {sampleDoc.toc.length} 节目录
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      {/* 2. Safe Content Pipeline 服务端编译 + 客户端安全渲染联调区 */}
-      <section className="grid gap-8 lg:grid-cols-12">
-        <article className="min-w-0 rounded-xl border border-portal-border bg-portal-surface p-6 sm:p-8 lg:col-span-9">
-          <SafeMarkdownView
-            ast={sampleDoc.ast}
-            copyLabel={copyLabel}
-            copiedLabel={copiedLabel}
-            copyFailedLabel={copyFailedLabel}
-          />
-        </article>
-
-        {sampleDoc.toc.length > 0 ? (
-          <aside className="min-w-0 lg:col-span-3">
-            <div className="sticky top-24 rounded-xl border border-portal-border bg-portal-surface p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-portal-text-muted">
-                目录大纲
-              </p>
-              <nav aria-label="文档目录" className="mt-3 space-y-2">
-                {sampleDoc.toc.map((item) => (
-                  <a
-                    key={item.id}
-                    href={`#${item.id}`}
-                    className={`block truncate text-xs text-portal-text-secondary transition-colors hover:text-portal-primary ${
-                      item.depth === 3 ? 'pl-3' : item.depth === 4 ? 'pl-6' : ''
-                    }`}
-                  >
-                    {item.text}
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </aside>
-        ) : null}
-      </section>
-    </div>
+    <PortalHomeBlocks
+      blocks={loaderData.home.blocks}
+      bootstrap={bootstrap}
+      scope={scope}
+      messages={messages}
+    />
   );
 }

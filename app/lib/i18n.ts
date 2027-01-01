@@ -49,6 +49,18 @@ export const BUILTIN_ZH_CN_MESSAGES: Readonly<PortalUiMessages> = {
   'portal.code.copied': '已复制',
   'portal.code.copyFailed': '复制失败',
   'portal.markdown.truncated': '正文内容超过 512KB 安全渲染上限，已自动降级为提示信息。',
+  'portal.home.viewAll': '查看全部',
+  'portal.home.readDetail': '查看详情',
+  'portal.home.specsCountSuffix': '项参数',
+  'portal.home.pinned': '置顶',
+  'portal.home.newsTypeNews': '新闻资讯',
+  'portal.home.newsTypeNotice': '企业公告',
+  'portal.home.faqExpandAll': '全部展开',
+  'portal.home.faqCollapseAll': '全部收起',
+  'portal.home.emptyTitle': '欢迎访问',
+  'portal.home.emptyDesc': '当前站点尚未发布首页内容区块，您可以通过下方快捷入口浏览业务频道或联系我们。',
+  'portal.home.exploreProducts': '浏览产品与方案',
+  'portal.home.exploreDocs': '查阅帮助文档',
 };
 
 export const BUILTIN_EN_US_MESSAGES: Readonly<PortalUiMessages> = {
@@ -91,6 +103,19 @@ export const BUILTIN_EN_US_MESSAGES: Readonly<PortalUiMessages> = {
   'portal.code.copyFailed': 'Copy failed',
   'portal.markdown.truncated':
     'Content exceeds the 512KB safe rendering limit and has been safely downgraded.',
+  'portal.home.viewAll': 'View All',
+  'portal.home.readDetail': 'Explore',
+  'portal.home.specsCountSuffix': 'specs',
+  'portal.home.pinned': 'Pinned',
+  'portal.home.newsTypeNews': 'News',
+  'portal.home.newsTypeNotice': 'Notice',
+  'portal.home.faqExpandAll': 'Expand all',
+  'portal.home.faqCollapseAll': 'Collapse all',
+  'portal.home.emptyTitle': 'Welcome to',
+  'portal.home.emptyDesc':
+    'No homepage blocks have been published yet. Explore our channels or reach out to our team below.',
+  'portal.home.exploreProducts': 'Explore Products',
+  'portal.home.exploreDocs': 'Browse Documentation',
 };
 
 /**

@@ -312,6 +312,42 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
         return;
       }
 
+      if (url.pathname === '/portal/home') {
+        const previewToken = url.searchParams.get('previewToken');
+        res.writeHead(200, { 'Content-Type': 'application/json', ETag: '"tenant-a-home-v1"' });
+        res.end(
+          JSON.stringify({
+            code: 200,
+            msg: 'ok',
+            data: {
+              siteId: '1001',
+              siteCode: 'acme',
+              currentLocale: url.searchParams.get('locale') || 'zh-CN',
+              siteVersion: 1,
+              previewMode: previewToken === 'ptk_valid',
+              blocks: [
+                {
+                  id: 'b-hero',
+                  blockType: 'hero',
+                  blockCode: 'home-hero',
+                  status: 'PUBLISHED',
+                  sort: 1,
+                  localeCode: url.searchParams.get('locale') || 'zh-CN',
+                  title: '云升智造官网',
+                  subtitle: '多租户企业级数字化云平台',
+                  config: {},
+                  content: {
+                    primaryCta: { label: '预约演示', href: '/contact' },
+                  },
+                  embeddedItems: [],
+                },
+              ],
+            },
+          }),
+        );
+        return;
+      }
+
       if (url.pathname !== '/portal/bootstrap') {
         res.writeHead(404);
         res.end();
@@ -415,7 +451,7 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
 
     const portalUrl = await startPortalSsrApp(upstreamUrl);
 
-    // 1. 200 公开页：Vary: Host、HSL <html style>、SafeMarkdownView 与零 Cookie 污染
+    // 1. 200 公开页：Vary: Host、HSL <html style>、首页区块渲染与零 Cookie 污染
     const pubRes = await fetch(`${portalUrl}/`, {
       headers: { 'X-Forwarded-Host': 'tenant-a.example.com' },
     });
@@ -428,7 +464,7 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
     expect(pubHtml).toContain('<meta name="color-scheme" content="light"/>');
     expect(pubHtml).toContain('云升智造官网');
     expect(pubHtml).toContain('京ICP备20270001号-1');
-    expect(pubHtml).toContain('--shiki-background');
+    expect(pubHtml).toContain('data-portal-block="hero"');
 
     // 携带访客 Cookie 绝不改变 SSR 首屏 color-scheme
     const withCookieRes = await fetch(`${portalUrl}/`, {

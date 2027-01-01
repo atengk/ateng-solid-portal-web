@@ -570,6 +570,24 @@ describe('零反射 /sitemap.xml、/robots.txt 与 SSR JSON-LD 转义（接缝�
         );
         return;
       }
+      if (url.pathname === '/portal/home') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            code: 200,
+            msg: 'ok',
+            data: {
+              siteId: '3001',
+              siteCode: 'acme',
+              currentLocale: 'zh-CN',
+              siteVersion: 1,
+              previewMode: false,
+              blocks: [],
+            },
+          }),
+        );
+        return;
+      }
       res.writeHead(404);
       res.end();
     });

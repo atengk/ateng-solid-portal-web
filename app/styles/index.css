@@ -69,3 +69,38 @@ body {
     outline-offset: 2px;
   }
 }
+
+/* 首页无配图 Hero 网格底纹与原生 <details> 手风琴平滑展开渐进增强 */
+.portal-hero-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--solid-portal-border-light) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--solid-portal-border-light) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.portal-faq-item > summary {
+  list-style: none;
+}
+
+.portal-faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.portal-faq-item::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.portal-faq-item:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-faq-item::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.24s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
