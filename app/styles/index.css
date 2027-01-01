@@ -104,3 +104,9 @@ body {
     transition-behavior: allow-discrete;
   }
 }
+
+/* 遵循 Modern Web Guidance：仅在交互失焦或提交校验触发后呈现表单错误态，避免首屏误报 */
+.portal-field-input:is(:user-invalid, [aria-invalid='true']) {
+  border-color: var(--solid-portal-danger);
+  background-color: var(--solid-portal-danger-soft);
+}
