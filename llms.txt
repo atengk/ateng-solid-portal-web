@@ -4,11 +4,12 @@
 
 ## 核心入口与领域真源
 
-- [README.md](./README.md): 全景能力速查矩阵、SSR 架构流转、环境变量清单、全错码降级矩阵与容器交付说明
-- [AGENTS.md](./AGENTS.md): 子仓红线、ESLint 四条硬禁令、源码目录分层与按需文档路由
-- [CONTEXT.md](./CONTEXT.md): 纯领域词汇表（6 项规范术语与 `_Avoid_` 反模式词）
+- [README.md](./README.md): 全景能力速查矩阵、SSR 架构流转、10 类首页区块与 8 大业务频道闭环、同源代理留资/流式下载、零反射真 SEO、环境变量清单、全错码降级矩阵与容器交付说明
+- [AGENTS.md](./AGENTS.md): 子仓红线、ESLint 五条硬禁令、全量源码目录分层与按需文档路由
+- [CONTEXT.md](./CONTEXT.md): 纯领域词汇表（7 项规范术语与 `_Avoid_` 反模式词，含 `Canonical Public Origin`）
 - [docs/adr/README.md](./docs/adr/README.md): 子仓架构决策索引
 - [docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md](./docs/adr/0001-unified-express-ssr-runtime-and-safe-hast-pipeline.md): 单一 Express 入口、互斥站点缓存与 SafeHast 安全管线决策
+- [docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md](./docs/adr/0002-seo-zero-reflection-proxy-interactions-and-dual-news-routing.md): 零反射 SEO 收敛矩阵、浏览器代理直连交互流与 `/news/:slug` 双类型探测决策
 
 ## 容器交付与自动化流水线
 
