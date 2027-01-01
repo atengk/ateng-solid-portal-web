@@ -76,7 +76,7 @@ function createStubServerBuild(): ServerBuild {
           responseHeaders.set('Content-Type', 'text/html; charset=utf-8');
           const nonce = loadContext.get(cspNonceContext);
           return new Response(
-            `<!doctype html><html lang="zh-CN"><head><meta name="color-scheme" content="light dark"></head><body><h1>Ateng Solid</h1><script nonce="${nonce}"></script></body></html>`,
+            `<!doctype html><html lang="zh-CN"><head><meta name="color-scheme" content="light dark"></head><body><h1>Portal Test Shell</h1><script nonce="${nonce}"></script></body></html>`,
             { status: responseStatusCode, headers: responseHeaders },
           );
         },
@@ -151,6 +151,25 @@ describe('Portal Express 5 薄 Server 底盘（接缝一）', () => {
     });
     expect(fallbackUpstream.port).toBe(28099);
     expect(fallbackUpstream.apiUpstream).toBe('http://gateway:28100');
+
+    // 无值 --host 紧跟 --port 时不得吞并后续参数，等价绑定 0.0.0.0；显式 HOST 优先于宿主机 HOSTNAME
+    const bareHostFlag = parseServerRuntimeConfig(['--production', '--host', '--port', '28024'], {
+      HOSTNAME: 'linux-build-host',
+    });
+    expect(bareHostFlag.host).toBe('0.0.0.0');
+    expect(bareHostFlag.port).toBe(28024);
+
+    const explicitHostEnv = parseServerRuntimeConfig(['--production'], {
+      HOST: '127.0.0.1',
+      HOSTNAME: 'linux-build-host',
+    });
+    expect(explicitHostEnv.host).toBe('127.0.0.1');
+
+    const explicitHostCli = parseServerRuntimeConfig(['--host', '127.0.0.1', '-p', '28034'], {
+      HOST: '0.0.0.0',
+    });
+    expect(explicitHostCli.host).toBe('127.0.0.1');
+    expect(explicitHostCli.port).toBe(28034);
   });
 
   it('/healthz 返回纯存活 200 ok 且不依赖上游服务', async () => {
@@ -200,7 +219,7 @@ describe('Portal Express 5 薄 Server 底盘（接缝一）', () => {
     expect(secondNonce).toBeTruthy();
     expect(firstNonce).not.toBe(secondNonce);
     expect(firstCsp).toContain("object-src 'none'");
-    expect(firstHtml).toContain('Ateng Solid');
+    expect(firstHtml).toContain('Portal Test Shell');
     expect(firstHtml).toContain(`nonce="${firstNonce}"`);
     expect(secondHtml).toContain(`nonce="${secondNonce}"`);
   });

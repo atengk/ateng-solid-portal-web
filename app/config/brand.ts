@@ -24,6 +24,8 @@ export interface StaticBrandConfig {
   readonly markMode: BrandMarkMode;
   /** 自定义品牌图标路径（仅 markMode === 'custom' 时生效） */
   readonly customLogoSrc: string;
+  /** 静态兜底站点 Favicon 路径（兼容 .svg/.png/.webp/.ico，站点未配置或 503 降级时回落） */
+  readonly faviconSrc: string;
   /** Precision Slate & Cobalt 浅色默认主色 */
   readonly primaryColorLight: string;
   /** Precision Slate & Cobalt 深色默认主色 */
@@ -38,6 +40,7 @@ export const BRAND_CONFIG: StaticBrandConfig = {
   storagePrefix: 'solid-portal',
   markMode: 'default',
   customLogoSrc: '',
+  faviconSrc: '/favicon.svg',
   primaryColorLight: '#1D4ED8',
   primaryColorDark: '#3B82F6',
 };

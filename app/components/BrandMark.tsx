@@ -66,7 +66,7 @@ export function BrandMark({
     );
   }
 
-  if (!forceStaticFallback && BRAND_CONFIG.markMode === 'custom') {
+  if (BRAND_CONFIG.markMode === 'custom') {
     const safeCustom = sanitizeSafeUrl(BRAND_CONFIG.customLogoSrc, 'src');
     if (safeCustom) {
       return (

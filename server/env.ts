@@ -39,13 +39,21 @@ const DEFAULT_CACHE_MAX_ENTRIES = 1000;
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 5000;
 const DEFAULT_I18N_TIMEOUT_MS = 1500;
 
-function extractCliOption(argv: readonly string[], names: readonly string[]): string | undefined {
+function extractCliOption(
+  argv: readonly string[],
+  names: readonly string[],
+  options: { readonly allowFlagValue?: string } = {},
+): string | undefined {
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (!token) continue;
     for (const name of names) {
       if (token === name) {
-        return argv[index + 1];
+        const next = argv[index + 1];
+        if (!next || next.startsWith('-')) {
+          return options.allowFlagValue;
+        }
+        return next;
       }
       if (token.startsWith(`${name}=`)) {
         return token.slice(name.length + 1);
@@ -102,7 +110,7 @@ export function parseServerRuntimeConfig(
 ): PortalServerConfig {
   const isProduction = env.NODE_ENV === 'production' || argv.includes('--production');
   const cliPort = extractCliOption(argv, ['--port', '-p']);
-  const cliHost = extractCliOption(argv, ['--host']);
+  const cliHost = extractCliOption(argv, ['--host'], { allowFlagValue: '0.0.0.0' });
 
   const port = parsePositiveInt(cliPort ?? env.PORT ?? env.VITE_PORT, DEFAULT_PORT, 1, 65535);
   const host =

@@ -4,6 +4,7 @@ import type { ServerBuild } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXT_PORTAL_ERROR_CODES } from '~/api/errors';
 import type { PortalBootstrapVO } from '~/api/types';
+import { BRAND_CONFIG } from '~/config/brand';
 import * as entryServerModule from '~/entry.server';
 import {
   buildRuntimeBrandStyle,
@@ -12,6 +13,7 @@ import {
   DARK_BG_HEX,
   DARK_SURFACE_HEX,
   deriveRuntimeBrandPalette,
+  PORTAL_THEME_STORAGE_KEY,
 } from '~/lib/theme';
 import * as rootModule from '~/root';
 import * as homeModule from '~/routes/home';
@@ -252,7 +254,7 @@ describe('HSL 运行态动态主色派生与 WCAG 对比度守卫', () => {
     expect(buildRuntimeBrandStyle('red')).toBeUndefined();
 
     const script = buildThemeInitScript();
-    expect(script).toContain('solid-portal:color-mode');
+    expect(script).toContain(PORTAL_THEME_STORAGE_KEY);
     expect(script).not.toMatch(/[<>&]/);
   });
 });
@@ -470,12 +472,13 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
     const withCookieRes = await fetch(`${portalUrl}/`, {
       headers: {
         'X-Forwarded-Host': 'tenant-a.example.com',
-        Cookie: 'theme=dark; color-scheme=dark; solid-portal:color-mode=dark',
+        Cookie: `theme=dark; color-scheme=dark; ${PORTAL_THEME_STORAGE_KEY}=dark`,
       },
     });
     const withCookieHtml = await withCookieRes.text();
     expect(withCookieRes.status).toBe(200);
     expect(withCookieHtml).toContain('<meta name="color-scheme" content="light"/>');
+    expect(withCookieHtml).toContain(`<link rel="icon" href="${BRAND_CONFIG.faviconSrc}"/>`);
 
     // 2. 200 有效预览态：private, no-store + noindex + 预览横幅
     const previewRes = await fetch(`${portalUrl}/?previewToken=ptk_valid`, {
@@ -498,7 +501,7 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
     expect(unknownHtml).toContain('data-portal-error="neutral-404"');
     expect(unknownHtml).not.toContain('TenantZeroExclusiveBrand');
     expect(unknownHtml).not.toContain('云升智造官网');
-    expect(unknownHtml).not.toContain('Ateng Solid');
+    expect(unknownHtml).not.toContain(BRAND_CONFIG.shortName);
     expect(unknownHtml).not.toContain('沪ICP备00000000号');
 
     // 4. 131003 停用租户：同样严格中性 404 零泄漏
@@ -511,7 +514,7 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
     expect(disabledRes.headers.get('x-robots-tag')).toBe('noindex, nofollow');
     expect(disabledHtml).toContain('data-portal-error="neutral-404"');
     expect(disabledHtml).not.toContain('TenantZeroExclusiveBrand');
-    expect(disabledHtml).not.toContain('Ateng Solid');
+    expect(disabledHtml).not.toContain(BRAND_CONFIG.shortName);
 
     // 5. 有效站点下未知子路径（单段与多段）：404 + 套用站点 Runtime Site Brand 页壳
     const siteMissSingleRes = await fetch(`${portalUrl}/does-not-exist`, {
@@ -555,7 +558,8 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
     expect(maintRes.headers.get('cache-control')).toBe('private, no-store');
     expect(maintRes.headers.get('x-robots-tag')).toBe('noindex, nofollow');
     expect(maintHtml).toContain('data-portal-error="maintenance-503"');
-    expect(maintHtml).toContain('Ateng Solid');
+    expect(maintHtml).toContain(BRAND_CONFIG.shortName);
+    expect(maintHtml).toContain(`<link rel="icon" href="${BRAND_CONFIG.faviconSrc}"/>`);
 
     // 8. ext-portal 关闭（code: 404 on bootstrap）：503 + Retry-After: 60 + Static Fallback Brand
     const offRes = await fetch(`${portalUrl}/`, {
@@ -567,7 +571,7 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
     expect(offRes.headers.get('cache-control')).toBe('private, no-store');
     expect(offRes.headers.get('x-robots-tag')).toBe('noindex, nofollow');
     expect(offHtml).toContain('data-portal-error="unavailable-503"');
-    expect(offHtml).toContain('Ateng Solid');
+    expect(offHtml).toContain(BRAND_CONFIG.shortName);
   });
 
   it('上游断连不可达时优雅降级 503 + Retry-After: 60 + Static Fallback Brand', async () => {
@@ -581,6 +585,6 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(res.headers.get('x-robots-tag')).toBe('noindex, nofollow');
     expect(html).toContain('data-portal-error="unavailable-503"');
-    expect(html).toContain('Ateng Solid');
+    expect(html).toContain(BRAND_CONFIG.shortName);
   });
 });

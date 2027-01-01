@@ -4,9 +4,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRoutesStub, data, Outlet } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PortalBootstrapVO, PortalHomeVO } from '~/api/types';
+import { BrandMark } from '~/components/BrandMark';
 import { PortalErrorView, type PortalErrorPayload } from '~/components/PortalErrorPages';
 import { buildLiveUrlWithoutPreviewToken, PortalShell } from '~/components/PortalShell';
 import { ThemeSwitcher } from '~/components/ThemeSwitcher';
+import { BRAND_CONFIG, type BrandMarkMode } from '~/config/brand';
 import { getBuiltinPortalMessages } from '~/lib/i18n';
 import { PORTAL_THEME_STORAGE_KEY } from '~/lib/theme';
 import HomeRoute from '~/routes/home';
@@ -517,5 +519,31 @@ describe('403 预览失效页与首页底盘联调视图', () => {
       ).toBeInTheDocument();
       expect(screen.getByRole('link', { name: '预约演示' })).toHaveAttribute('href', '/contact');
     });
+  });
+
+  it('503 静态兜底态下 BrandMark 正确渲染白标自定义 Logo 而不退回默认几何标', () => {
+    const mutableBrand = BRAND_CONFIG as {
+      markMode: BrandMarkMode;
+      customLogoSrc: string;
+    };
+    const prevMode = mutableBrand.markMode;
+    const prevSrc = mutableBrand.customLogoSrc;
+    mutableBrand.markMode = 'custom';
+    mutableBrand.customLogoSrc = '/brand-logo.svg';
+
+    try {
+      render(
+        <BrandMark
+          logoUrl="https://tenant.example.com/runtime-logo.png"
+          siteName="测试白标"
+          forceStaticFallback
+        />,
+      );
+      const img = screen.getByRole('img', { name: '测试白标' });
+      expect(img).toHaveAttribute('src', '/brand-logo.svg');
+    } finally {
+      mutableBrand.markMode = prevMode;
+      mutableBrand.customLogoSrc = prevSrc;
+    }
   });
 });

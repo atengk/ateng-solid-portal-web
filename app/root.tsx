@@ -77,7 +77,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const metaColorScheme = colorModeToMetaContent(defaultColorMode);
   const htmlDataTheme = defaultColorMode === 'system' ? undefined : defaultColorMode;
   const runtimeBrandStyle = buildRuntimeBrandStyle(bootstrap?.themePrimaryColor);
-  const safeFaviconUrl = sanitizeSafeUrl(bootstrap?.faviconUrl, 'src');
+  const safeFaviconUrl =
+    sanitizeSafeUrl(bootstrap?.faviconUrl, 'src') ?? sanitizeSafeUrl(BRAND_CONFIG.faviconSrc, 'src');
 
   return (
     <html lang={htmlLang} data-theme={htmlDataTheme} style={runtimeBrandStyle}>

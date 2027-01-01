@@ -31,7 +31,7 @@ function makeBootstrap(overrides: Partial<PortalBootstrapVO> = {}): PortalBootst
     defaultLocale: 'zh-CN',
     currentLocale: 'zh-CN',
     enabledLocales: ['zh-CN', 'en-US'],
-    siteName: 'Ateng Solid',
+    siteName: 'Demo Portal',
     siteTagline: '企业级开源门户',
     slogan: null,
     seoTitleSuffix: null,

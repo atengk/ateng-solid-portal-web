@@ -4,6 +4,7 @@ import type { ServerBuild } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXT_PORTAL_ERROR_CODES } from '~/api/errors';
 import type { PortalBootstrapVO, PortalHomeBlockVO, PortalHomeVO } from '~/api/types';
+import { BRAND_CONFIG } from '~/config/brand';
 import * as entryServerModule from '~/entry.server';
 import * as rootModule from '~/root';
 import * as homeModule from '~/routes/home';
@@ -609,7 +610,7 @@ describe('正式官网首页 10 类受控区块、预览闭环与 FAQPage 真 SE
 
     // 首屏 Hero 无 opacity: 0 阻塞且无配图态零框架硬编码架构文案
     expect(html).not.toMatch(/opacity:\s*0(?:\D|$)/);
-    expect(html).not.toContain('Ateng Solid');
+    expect(html).not.toContain(BRAND_CONFIG.shortName);
     expect(html).not.toContain('同源双装配');
     expect(html).toContain('portal-hero-grid-bg');
 

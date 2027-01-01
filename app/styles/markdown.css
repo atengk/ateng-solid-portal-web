@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Ateng Solid Portal Web · Safe Content Pipeline 长文与代码块双态排版样式
+   Portal Web · Safe Content Pipeline 长文与代码块双态排版样式
    对齐 @tailwindcss/typography 与 --solid-portal-* / --shiki-* 浅深双态令牌，
    兼顾可访问焦点指示与 Forced Colors Mode 高对比度回退。
    ========================================================================== */
