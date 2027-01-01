@@ -4,6 +4,33 @@
 
 ---
 
+## 界面预览
+
+> 基于 `1440×900` 桌面视口、生产预览模式与默认站点 `/s/000000` 实拍（全部演示数据均为虚构示例信息），支持浅色 / 暗黑双态主题与中英双语切换。
+
+| 首页首屏（浅色 · Hero 公告胶囊与指标带） | 首页首屏（暗黑模式） |
+| :---: | :---: |
+| ![首页首屏（浅色）](./docs/assets/screenshots/home-light.webp) | ![首页首屏（暗黑模式）](./docs/assets/screenshots/home-dark.webp) |
+
+<details>
+<summary>展开查看首页 10 类区块长图、英文版与全部业务频道截图（10 张）</summary>
+
+| 首页完整 10 类受控区块（浅色长图） | 英文多语种切换（`/en-US`） |
+| :---: | :---: |
+| ![首页完整 10 类受控区块](./docs/assets/screenshots/home-full-light.webp) | ![英文多语种切换](./docs/assets/screenshots/home-en.webp) |
+| **产品与解决方案列表（分类胶囊与置顶精选）** | **产品详情（规格参数、关联案例与资料下载）** |
+| ![产品与解决方案列表](./docs/assets/screenshots/products-list.webp) | ![产品详情](./docs/assets/screenshots/product-detail.webp) |
+| **客户案例（行业筛选与量化成效指标）** | **新闻与公告（类型切换、标签与阅读数）** |
+| ![客户案例](./docs/assets/screenshots/cases-list.webp) | ![新闻与公告](./docs/assets/screenshots/news-list.webp) |
+| **三栏帮助文档（多级目录、表格代码块与粘性目录）** | **公开资料下载中心（版本、规格与下载计数）** |
+| ![三栏帮助文档](./docs/assets/screenshots/docs-detail.webp) | ![公开资料下载中心](./docs/assets/screenshots/downloads.webp) |
+| **商务咨询与预约演示（图形验证码与加密留资）** | **站内全文检索（跨频道聚合与安全高亮）** |
+| ![商务咨询与预约演示](./docs/assets/screenshots/contact.webp) | ![站内全文检索](./docs/assets/screenshots/search.webp) |
+
+</details>
+
+---
+
 ## 0. 对外契约与全量能力全景速查矩阵
 
 | 能力域 | 核心模块 / 组件 / 端点 | 路由路径 / 协议边界 | 关键配置项 / 令牌 | 边界防御与错误语义 | 锚定离线测试 (`test/**/*.test.{ts,tsx}`) |
