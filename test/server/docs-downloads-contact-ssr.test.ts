@@ -21,6 +21,7 @@ import * as notFoundModule from '~/routes/not-found';
 import * as portalLayoutModule from '~/routes/portal-layout';
 import { createPortalApp } from '../../server/app';
 import { parseServerRuntimeConfig } from '../../server/env';
+import { wrapRouteModule } from '../helpers/wrap-route-module';
 
 /**
  * 接缝一（真实 Express 5 + React Router SSR 帮助文档、资料下载与商务留资闭环验收）：
@@ -112,7 +113,7 @@ function createInteractiveChannelsBuild(): ServerBuild {
     },
   };
   const serverRoutes: Record<string, Record<string, unknown>> = {
-    root: { id: 'root', path: '', module: rootModule },
+    root: { id: 'root', path: '', module: wrapRouteModule(rootModule) },
   };
 
   for (const sc of scopeConfigs) {
@@ -134,7 +135,7 @@ function createInteractiveChannelsBuild(): ServerBuild {
       id: sc.id,
       parentId: 'root',
       path: sc.path,
-      module: portalLayoutModule,
+      module: wrapRouteModule(portalLayoutModule),
     };
 
     for (const child of childSpecs) {
@@ -157,7 +158,7 @@ function createInteractiveChannelsBuild(): ServerBuild {
         id,
         parentId: sc.id,
         ...(child.index ? { index: true } : { path: child.path }),
-        module: child.mod,
+        module: wrapRouteModule(child.mod as Record<string, unknown>),
       };
     }
   }

@@ -86,6 +86,10 @@ export function normalizeIncomingHost(rawHost: string | undefined | null): strin
   if (candidate.startsWith('[') || candidate.includes(']')) {
     return null;
   }
+  // 先剥离 FQDN 尾点（兼容 www.acme.com:8443. 与 www.acme.com.），再剥离合法纯数字端口
+  while (candidate.endsWith('.')) {
+    candidate = candidate.slice(0, -1);
+  }
   const colonIdx = candidate.indexOf(':');
   if (colonIdx >= 0) {
     const portPart = candidate.slice(colonIdx + 1);

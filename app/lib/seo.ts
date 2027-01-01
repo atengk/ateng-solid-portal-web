@@ -106,6 +106,11 @@ export function normalizePrimaryDomain(rawDomain: string | null | undefined): st
     return null;
   }
 
+  // 先剥离 FQDN 尾点（兼容 www.acme.example.com:443. 与 www.acme.example.com.），再校验并剥离纯数字端口
+  while (candidate.endsWith('.')) {
+    candidate = candidate.slice(0, -1);
+  }
+
   const colonIdx = candidate.indexOf(':');
   if (colonIdx >= 0) {
     const portPart = candidate.slice(colonIdx + 1);

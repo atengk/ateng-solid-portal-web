@@ -25,6 +25,7 @@ import * as productsDetailModule from '~/routes/products-detail';
 import * as searchModule from '~/routes/search';
 import { createPortalApp } from '../../server/app';
 import { parseServerRuntimeConfig } from '../../server/env';
+import { wrapRouteModule } from '../helpers/wrap-route-module';
 
 /**
  * 接缝一（真实 Express 5 + React Router SSR 5 大内容频道与搜索闭环验收）：
@@ -197,7 +198,7 @@ function createChannelsServerBuild(): ServerBuild {
     },
   };
   const serverRoutes: Record<string, Record<string, unknown>> = {
-    root: { id: 'root', path: '', module: rootModule },
+    root: { id: 'root', path: '', module: wrapRouteModule(rootModule) },
   };
 
   for (const sc of scopeConfigs) {
@@ -219,7 +220,7 @@ function createChannelsServerBuild(): ServerBuild {
       id: sc.id,
       parentId: 'root',
       path: sc.path,
-      module: portalLayoutModule,
+      module: wrapRouteModule(portalLayoutModule),
     };
 
     for (const child of childRouteSpecs) {
@@ -242,7 +243,7 @@ function createChannelsServerBuild(): ServerBuild {
         id,
         parentId: sc.id,
         ...(child.index ? { index: true } : { path: child.path }),
-        module: child.mod,
+        module: wrapRouteModule(child.mod as Record<string, unknown>),
       };
     }
   }

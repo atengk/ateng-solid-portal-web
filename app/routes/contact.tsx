@@ -1,7 +1,10 @@
+import { Select } from '@base-ui/react/select';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Loader2,
   Mail,
   MapPin,
@@ -10,7 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { data, Link, useLocation, type HeadersArgs } from 'react-router';
 import { z } from 'zod';
 import { EXT_PORTAL_ERROR_CODES, PortalApiError } from '~/api/errors';
@@ -325,6 +328,7 @@ export default function ContactRoute({ loaderData }: Route.ComponentProps) {
   );
 
   const {
+    control,
     register,
     handleSubmit,
     setValue,
@@ -449,6 +453,40 @@ export default function ContactRoute({ loaderData }: Route.ComponentProps) {
     }
     return list;
   }, [loaderData.prefillProductSlug, loaderData.products]);
+
+  const leadTypeOptions = useMemo(
+    () => [
+      {
+        value: 'DEMO' as PortalLeadType,
+        label: translatePortal(messages, 'portal.contact.leadTypeDemo', '预约产品演示'),
+      },
+      {
+        value: 'LICENSE' as PortalLeadType,
+        label: translatePortal(messages, 'portal.contact.leadTypeLicense', '商业授权与报价'),
+      },
+      {
+        value: 'CUSTOM' as PortalLeadType,
+        label: translatePortal(messages, 'portal.contact.leadTypeCustom', '私有化与定制咨询'),
+      },
+      {
+        value: 'OTHER' as PortalLeadType,
+        label: translatePortal(messages, 'portal.contact.leadTypeOther', '其他合作咨询'),
+      },
+    ],
+    [messages],
+  );
+
+  const productSelectItems = useMemo(() => {
+    const placeholderLabel = translatePortal(
+      messages,
+      'portal.contact.productPlaceholder',
+      '暂不指定 / 通用方案咨询',
+    );
+    return [
+      { value: '__NONE__', label: placeholderLabel },
+      ...productOptions.map((item) => ({ value: item.slug, label: item.title })),
+    ];
+  }, [messages, productOptions]);
 
   const onValidSubmit = async (values: LeadFormValues) => {
     if (cooldownSeconds > 0) {
@@ -769,7 +807,7 @@ export default function ContactRoute({ loaderData }: Route.ComponentProps) {
                 ) : null}
               </div>
 
-              {/* 咨询类型与意向产品 */}
+              {/* 咨询类型与意向产品（基于 @base-ui/react/select 实现跨浏览器一致的品牌化下拉与键盘无障碍） */}
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label
@@ -778,25 +816,59 @@ export default function ContactRoute({ loaderData }: Route.ComponentProps) {
                   >
                     {translatePortal(messages, 'portal.contact.leadTypeLabel', '咨询类型')}
                   </label>
-                  <select
-                    id="lead-type"
-                    aria-invalid={errors.leadType ? 'true' : 'false'}
-                    className={`${inputBaseClass} mt-1.5`}
-                    {...register('leadType')}
-                  >
-                    <option value="DEMO">
-                      {translatePortal(messages, 'portal.contact.leadTypeDemo', '预约产品演示')}
-                    </option>
-                    <option value="LICENSE">
-                      {translatePortal(messages, 'portal.contact.leadTypeLicense', '商业授权与报价')}
-                    </option>
-                    <option value="CUSTOM">
-                      {translatePortal(messages, 'portal.contact.leadTypeCustom', '私有化与定制咨询')}
-                    </option>
-                    <option value="OTHER">
-                      {translatePortal(messages, 'portal.contact.leadTypeOther', '其他合作咨询')}
-                    </option>
-                  </select>
+                  <Controller
+                    name="leadType"
+                    control={control}
+                    render={({ field }) => (
+                      <Select.Root
+                        value={field.value}
+                        onValueChange={(nextValue) => {
+                          if (typeof nextValue === 'string') {
+                            field.onChange(nextValue as PortalLeadType);
+                          }
+                        }}
+                        items={leadTypeOptions}
+                      >
+                        <Select.Trigger
+                          id="lead-type"
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          aria-invalid={errors.leadType ? 'true' : 'false'}
+                          className={`${inputBaseClass} mt-1.5 flex items-center justify-between gap-2 text-left data-[popup-open]:border-portal-primary data-[popup-open]:ring-2 data-[popup-open]:ring-portal-primary/20`}
+                        >
+                          <Select.Value className="truncate" />
+                          <Select.Icon className="shrink-0 text-portal-text-muted transition-transform duration-150 data-[popup-open]:rotate-180">
+                            <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                          </Select.Icon>
+                        </Select.Trigger>
+                        <Select.Portal>
+                          <Select.Positioner
+                            sideOffset={6}
+                            align="start"
+                            alignItemWithTrigger={false}
+                            className="z-50"
+                          >
+                            <Select.Popup className="w-[var(--anchor-width)] rounded-lg border border-portal-border bg-portal-elevated p-1 shadow-lg outline-none">
+                              <Select.List className="max-h-64 overflow-y-auto">
+                                {leadTypeOptions.map((option) => (
+                                  <Select.Item
+                                    key={option.value}
+                                    value={option.value}
+                                    className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-portal-text-regular outline-none transition-colors data-[highlighted]:bg-portal-subtle data-[highlighted]:text-portal-text-primary data-[selected]:font-semibold data-[selected]:text-portal-primary"
+                                  >
+                                    <Select.ItemText>{option.label}</Select.ItemText>
+                                    <Select.ItemIndicator className="shrink-0 text-portal-primary">
+                                      <Check aria-hidden="true" className="h-4 w-4" />
+                                    </Select.ItemIndicator>
+                                  </Select.Item>
+                                ))}
+                              </Select.List>
+                            </Select.Popup>
+                          </Select.Positioner>
+                        </Select.Portal>
+                      </Select.Root>
+                    )}
+                  />
                 </div>
 
                 <div>
@@ -806,25 +878,59 @@ export default function ContactRoute({ loaderData }: Route.ComponentProps) {
                   >
                     {translatePortal(messages, 'portal.contact.productLabel', '意向产品（可选）')}
                   </label>
-                  <select
-                    id="lead-product"
-                    aria-invalid={errors.productSlug ? 'true' : 'false'}
-                    className={`${inputBaseClass} mt-1.5`}
-                    {...register('productSlug')}
-                  >
-                    <option value="">
-                      {translatePortal(
-                        messages,
-                        'portal.contact.productPlaceholder',
-                        '暂不指定 / 通用方案咨询',
-                      )}
-                    </option>
-                    {productOptions.map((item) => (
-                      <option key={item.slug} value={item.slug}>
-                        {item.title}
-                      </option>
-                    ))}
-                  </select>
+                  <Controller
+                    name="productSlug"
+                    control={control}
+                    render={({ field }) => (
+                      <Select.Root
+                        value={field.value || '__NONE__'}
+                        onValueChange={(nextValue) => {
+                          field.onChange(
+                            !nextValue || nextValue === '__NONE__' ? '' : String(nextValue),
+                          );
+                        }}
+                        items={productSelectItems}
+                      >
+                        <Select.Trigger
+                          id="lead-product"
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          aria-invalid={errors.productSlug ? 'true' : 'false'}
+                          className={`${inputBaseClass} mt-1.5 flex items-center justify-between gap-2 text-left data-[popup-open]:border-portal-primary data-[popup-open]:ring-2 data-[popup-open]:ring-portal-primary/20`}
+                        >
+                          <Select.Value className="truncate" />
+                          <Select.Icon className="shrink-0 text-portal-text-muted transition-transform duration-150 data-[popup-open]:rotate-180">
+                            <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                          </Select.Icon>
+                        </Select.Trigger>
+                        <Select.Portal>
+                          <Select.Positioner
+                            sideOffset={6}
+                            align="start"
+                            alignItemWithTrigger={false}
+                            className="z-50"
+                          >
+                            <Select.Popup className="w-[var(--anchor-width)] rounded-lg border border-portal-border bg-portal-elevated p-1 shadow-lg outline-none">
+                              <Select.List className="max-h-64 overflow-y-auto">
+                                {productSelectItems.map((option) => (
+                                  <Select.Item
+                                    key={option.value}
+                                    value={option.value}
+                                    className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-portal-text-regular outline-none transition-colors data-[highlighted]:bg-portal-subtle data-[highlighted]:text-portal-text-primary data-[selected]:font-semibold data-[selected]:text-portal-primary"
+                                  >
+                                    <Select.ItemText>{option.label}</Select.ItemText>
+                                    <Select.ItemIndicator className="shrink-0 text-portal-primary">
+                                      <Check aria-hidden="true" className="h-4 w-4" />
+                                    </Select.ItemIndicator>
+                                  </Select.Item>
+                                ))}
+                              </Select.List>
+                            </Select.Popup>
+                          </Select.Positioner>
+                        </Select.Portal>
+                      </Select.Root>
+                    )}
+                  />
                 </div>
               </div>
 
@@ -1064,11 +1170,9 @@ export default function ContactRoute({ loaderData }: Route.ComponentProps) {
                       data-portal-captcha-img-btn="true"
                       className="inline-flex h-10 min-w-[124px] items-center justify-center overflow-hidden rounded-lg border border-portal-border-strong bg-portal-canvas px-2 text-xs text-portal-text-muted transition-colors hover:border-portal-primary"
                     >
-                      {captchaLoading ? (
-                        <span>
-                          {translatePortal(messages, 'portal.contact.captchaLoading', '加载验证码…')}
-                        </span>
-                      ) : safeCaptchaSrc ? (
+                      {captchaError ? (
+                        <span className="text-portal-danger">{captchaError}</span>
+                      ) : safeCaptchaSrc && !captchaLoading ? (
                         <img
                           src={safeCaptchaSrc}
                           alt={translatePortal(messages, 'portal.contact.captchaLabel', '图形验证码')}
@@ -1076,13 +1180,8 @@ export default function ContactRoute({ loaderData }: Route.ComponentProps) {
                           className="h-9 w-auto object-contain"
                         />
                       ) : (
-                        <span className="text-portal-danger">
-                          {captchaError ||
-                            translatePortal(
-                              messages,
-                              'portal.contact.captchaError',
-                              '验证码加载失败，请点击重试',
-                            )}
+                        <span>
+                          {translatePortal(messages, 'portal.contact.captchaLoading', '加载验证码…')}
                         </span>
                       )}
                     </button>

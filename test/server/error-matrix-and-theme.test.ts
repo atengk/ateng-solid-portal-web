@@ -21,6 +21,7 @@ import * as notFoundModule from '~/routes/not-found';
 import * as portalLayoutModule from '~/routes/portal-layout';
 import { createPortalApp } from '../../server/app';
 import { parseServerRuntimeConfig } from '../../server/env';
+import { wrapRouteModule } from '../helpers/wrap-route-module';
 
 /**
  * 接缝一（全错误码矩阵 + HSL 动态主色 + 零 SSR Cookie 污染）：
@@ -112,7 +113,7 @@ function createRealPortalServerBuild(): ServerBuild {
     root: {
       id: 'root',
       path: '',
-      module: rootModule,
+      module: wrapRouteModule(rootModule),
     },
   };
 
@@ -135,7 +136,7 @@ function createRealPortalServerBuild(): ServerBuild {
       id: sc.id,
       parentId: 'root',
       path: sc.path,
-      module: portalLayoutModule,
+      module: wrapRouteModule(portalLayoutModule),
     };
 
     const homeId = `${sc.prefix}-home`;
@@ -157,7 +158,7 @@ function createRealPortalServerBuild(): ServerBuild {
       id: homeId,
       parentId: sc.id,
       index: true,
-      module: homeModule,
+      module: wrapRouteModule(homeModule),
     };
 
     const splatId = `${sc.prefix}-splat`;
@@ -179,7 +180,7 @@ function createRealPortalServerBuild(): ServerBuild {
       id: splatId,
       parentId: sc.id,
       path: '*',
-      module: notFoundModule,
+      module: wrapRouteModule(notFoundModule),
     };
   }
 
@@ -315,6 +316,45 @@ describe('进程内真实 Express + SSR 全错误码矩阵与零 Cookie 污染�
       }
 
       if (url.pathname === '/portal/home') {
+        const portalHost = String(req.headers['x-portal-host'] ?? '');
+        if (portalHost === 'unknown.example.com') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              code: EXT_PORTAL_ERROR_CODES.SITE_NOT_FOUND,
+              msg: '站点不存在',
+              data: null,
+            }),
+          );
+          return;
+        }
+        if (portalHost === 'disabled.example.com') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              code: EXT_PORTAL_ERROR_CODES.TENANT_UNAVAILABLE,
+              msg: '租户已停用',
+              data: null,
+            }),
+          );
+          return;
+        }
+        if (portalHost === 'maint.example.com') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              code: EXT_PORTAL_ERROR_CODES.SITE_MAINTENANCE,
+              msg: '站点维护中',
+              data: null,
+            }),
+          );
+          return;
+        }
+        if (portalHost === 'ext-off.example.com') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ code: 404, msg: 'ext-portal disabled', data: null }));
+          return;
+        }
         const previewToken = url.searchParams.get('previewToken');
         res.writeHead(200, { 'Content-Type': 'application/json', ETag: '"tenant-a-home-v1"' });
         res.end(

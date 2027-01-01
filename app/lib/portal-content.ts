@@ -76,7 +76,17 @@ export function resolveScopedSafeLink(
     return safeDirect ? { href: safeDirect, external: false } : null;
   }
 
-  // 显式拦截协议相对与危险伪协议（如 javascript:、data:、//evil.com）
+  // 显式拦截协议相对、反斜杠与任意 scheme 伪协议（如 javascript:、data:、vbscript:、//evil.com），
+  // 严禁在未排雷前对非 `/` 开头字符串盲目补 `/` 导致 javascript:alert(1) 退化为站内相对路径。
+  if (
+    raw.startsWith('//') ||
+    raw.startsWith('/\\') ||
+    raw.startsWith('\\') ||
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)
+  ) {
+    return null;
+  }
+
   const safeInternal = sanitizeSafeUrl(raw.startsWith('/') ? raw : `/${raw}`, 'href');
   if (!safeInternal || isExternalHttpUrl(safeInternal)) {
     return null;

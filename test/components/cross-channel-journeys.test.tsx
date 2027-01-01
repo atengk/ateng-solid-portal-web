@@ -329,15 +329,15 @@ describe('跨频道全链路交互闭环（接缝二 · LazyMotion strict）', (
     await waitFor(() => {
       expect(container.querySelector('[data-portal-lead-form="true"]')).not.toBeNull();
     });
-    const leadTypeSelect = container.querySelector('#lead-type') as HTMLSelectElement | null;
-    const leadProductSelect = container.querySelector('#lead-product') as HTMLSelectElement | null;
-    expect(leadTypeSelect?.value).toBe('DEMO');
-    expect(leadProductSelect?.value).toBe('iam-kernel');
+    const leadTypeTrigger = container.querySelector('#lead-type');
+    const leadProductTrigger = container.querySelector('#lead-product');
+    expect(leadTypeTrigger?.textContent).toContain('预约产品演示');
+    expect(leadProductTrigger?.textContent).toContain('统一认证权限内核');
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
       const captchaImg = container.querySelector(
-        '[data-portal-captcha-image="true"]',
+        '[data-portal-captcha-img="true"]',
       ) as HTMLImageElement | null;
       expect(captchaImg?.getAttribute('src')).toBe(SAMPLE_CAPTCHA_URI);
     });
@@ -464,9 +464,11 @@ describe('跨频道全链路交互闭环（接缝二 · LazyMotion strict）', (
 
     const { container, unmount } = render(<Stub initialEntries={['/en-US']} />);
 
-    // 1. 点击顶栏站内搜索图标进入 /en-US/search
+    // 1. 点击顶栏站内搜索图标进入 /en-US/search（等待 RoutesStub loader 完成首屏挂载）
+    await waitFor(() => {
+      expect(container.querySelector('[data-portal-header-search="true"]')).not.toBeNull();
+    });
     const headerSearchLink = container.querySelector('[data-portal-header-search="true"]');
-    expect(headerSearchLink).not.toBeNull();
     expect(headerSearchLink?.getAttribute('href')).toBe('/en-US/search');
     fireEvent.click(headerSearchLink as HTMLElement);
 

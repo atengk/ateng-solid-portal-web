@@ -27,6 +27,7 @@ import * as robotsTxtModule from '~/routes/robots-txt';
 import * as sitemapXmlModule from '~/routes/sitemap-xml';
 import { createPortalApp } from '../../server/app';
 import { parseServerRuntimeConfig } from '../../server/env';
+import { wrapRouteModule } from '../helpers/wrap-route-module';
 
 /**
  * 接缝一（零反射真 SEO 生成器、/sitemap.xml、/robots.txt 与浏览器同源代理客户端离线验证）：
@@ -175,7 +176,7 @@ function createSeoServerBuild(): ServerBuild {
   };
 
   const serverRoutes: Record<string, Record<string, unknown>> = {
-    root: { id: 'root', path: '', module: rootModule },
+    root: { id: 'root', path: '', module: wrapRouteModule(rootModule) },
     'portal-sitemap-xml': {
       id: 'portal-sitemap-xml',
       parentId: 'root',
@@ -209,7 +210,7 @@ function createSeoServerBuild(): ServerBuild {
       id: sc.id,
       parentId: 'root',
       path: sc.path,
-      module: portalLayoutModule,
+      module: wrapRouteModule(portalLayoutModule),
     };
 
     const homeId = `${sc.prefix}-home`;
@@ -227,7 +228,7 @@ function createSeoServerBuild(): ServerBuild {
       imports: [],
       css: [],
     };
-    serverRoutes[homeId] = { id: homeId, parentId: sc.id, index: true, module: homeModule };
+    serverRoutes[homeId] = { id: homeId, parentId: sc.id, index: true, module: wrapRouteModule(homeModule) };
 
     const splatId = `${sc.prefix}-splat`;
     assetRoutes[splatId] = {
@@ -244,7 +245,7 @@ function createSeoServerBuild(): ServerBuild {
       imports: [],
       css: [],
     };
-    serverRoutes[splatId] = { id: splatId, parentId: sc.id, path: '*', module: notFoundModule };
+    serverRoutes[splatId] = { id: splatId, parentId: sc.id, path: '*', module: wrapRouteModule(notFoundModule) };
   }
 
   return {

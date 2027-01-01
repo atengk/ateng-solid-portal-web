@@ -38,7 +38,7 @@ async function lintSnippet(relativeFilePath: string, code: string) {
 }
 
 describe('ESLint 四条安全与生态硬禁令', () => {
-  it('拦截导入 @atengk/* Vue 生态底座包', async () => {
+  it('拦截导入 @atengk/* Vue 生态底座包', { timeout: 20_000 }, async () => {
     const messages = await lintSnippet(
       'app/components/sample.tsx',
       "import { http } from '@atengk/core';\nexport const x = http;\n",

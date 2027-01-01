@@ -15,6 +15,7 @@ import * as notFoundModule from '~/routes/not-found';
 import * as portalLayoutModule from '~/routes/portal-layout';
 import { createPortalApp } from '../../server/app';
 import { parseServerRuntimeConfig } from '../../server/env';
+import { wrapRouteModule } from '../helpers/wrap-route-module';
 import { normalizeIncomingHost, normalizeOptionalSiteCode, resolveSiteHostKey } from '../../server/host';
 
 /**
@@ -166,7 +167,7 @@ function createRedirectTestServerBuild(): ServerBuild {
     },
   };
   const serverRoutes: Record<string, Record<string, unknown>> = {
-    root: { id: 'root', path: '', module: rootModule },
+    root: { id: 'root', path: '', module: wrapRouteModule(rootModule) },
   };
 
   for (const sc of scopeConfigs) {
@@ -188,7 +189,7 @@ function createRedirectTestServerBuild(): ServerBuild {
       id: sc.id,
       parentId: 'root',
       path: sc.path,
-      module: portalLayoutModule,
+      module: wrapRouteModule(portalLayoutModule),
     };
 
     const homeId = `${sc.prefix}-home`;
@@ -206,7 +207,7 @@ function createRedirectTestServerBuild(): ServerBuild {
       imports: [],
       css: [],
     };
-    serverRoutes[homeId] = { id: homeId, parentId: sc.id, index: true, module: homeModule };
+    serverRoutes[homeId] = { id: homeId, parentId: sc.id, index: true, module: wrapRouteModule(homeModule) };
 
     const splatId = `${sc.prefix}-splat`;
     assetRoutes[splatId] = {
@@ -223,7 +224,7 @@ function createRedirectTestServerBuild(): ServerBuild {
       imports: [],
       css: [],
     };
-    serverRoutes[splatId] = { id: splatId, parentId: sc.id, path: '*', module: notFoundModule };
+    serverRoutes[splatId] = { id: splatId, parentId: sc.id, path: '*', module: wrapRouteModule(notFoundModule) };
   }
 
   return {

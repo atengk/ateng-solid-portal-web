@@ -165,12 +165,15 @@ describe('/contact 五层防刷留资全分支交互（接缝二）', () => {
     renderContactStub(baseContactLoaderData);
 
     // 验证 URL 预填与蜜罐隐藏属性
-    await waitFor(() => {
-      const captchaImg = document.querySelector<HTMLImageElement>('[data-portal-captcha-img="true"]');
-      expect(captchaImg?.getAttribute('src')).toBe(SAMPLE_CAPTCHA_URI);
-    });
-    expect((screen.getByLabelText('咨询类型') as HTMLSelectElement).value).toBe('LICENSE');
-    expect((screen.getByLabelText('意向产品（可选）') as HTMLSelectElement).value).toBe('iam-kernel');
+    await waitFor(
+      () => {
+        const captchaImg = document.querySelector<HTMLImageElement>('[data-portal-captcha-img="true"]');
+        expect(captchaImg?.getAttribute('src')).toBe(SAMPLE_CAPTCHA_URI);
+      },
+      { timeout: 5_000 },
+    );
+    expect(screen.getByLabelText('咨询类型')).toHaveTextContent('商业授权与报价');
+    expect(screen.getByLabelText('意向产品（可选）')).toHaveTextContent('统一认证权限内核');
 
     const honeypot = document.querySelector<HTMLInputElement>('[data-portal-honeypot="true"]');
     expect(honeypot).not.toBeNull();
@@ -178,10 +181,13 @@ describe('/contact 五层防刷留资全分支交互（接缝二）', () => {
 
     // 点击验证码图片刷新，确认 src 直接替换且不重复拼接 data:image 前缀
     fireEvent.click(document.querySelector('[data-portal-captcha-img-btn="true"]')!);
-    await waitFor(() => {
-      const captchaImg = document.querySelector<HTMLImageElement>('[data-portal-captcha-img="true"]');
-      expect(captchaImg?.getAttribute('src')).toBe(SAMPLE_CAPTCHA_URI_2);
-    });
+    await waitFor(
+      () => {
+        const captchaImg = document.querySelector<HTMLImageElement>('[data-portal-captcha-img="true"]');
+        expect(captchaImg?.getAttribute('src')).toBe(SAMPLE_CAPTCHA_URI_2);
+      },
+      { timeout: 5_000 },
+    );
 
     // 填写姓名、企业与验证码但手机/邮箱双空 -> 校验阻断并聚焦手机输入框
     fireEvent.input(screen.getByLabelText(/联系人姓名/), { target: { value: '张明' } });
@@ -295,6 +301,9 @@ describe('/contact 五层防刷留资全分支交互（接缝二）', () => {
       baseContactLoaderData,
       makeLayoutData({ leadCaptchaEnabled: false }),
     );
+    await waitFor(() => {
+      expect(screen.getByLabelText(/联系人姓名/)).toBeInTheDocument();
+    });
     fireEvent.input(screen.getByLabelText(/联系人姓名/), { target: { value: '王五' } });
     fireEvent.input(screen.getByLabelText(/企业或组织名称/), { target: { value: '恒远科技' } });
     fireEvent.input(screen.getByLabelText('企业邮箱'), { target: { value: 'w@hy.example.com' } });

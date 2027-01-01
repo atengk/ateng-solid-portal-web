@@ -52,7 +52,6 @@ export function headers({ errorHeaders, loaderHeaders }: HeadersArgs): Headers {
 export function loader({ context }: Route.LoaderArgs) {
   return {
     cspNonce: context.get(cspNonceContext),
-    siteTitle: BRAND_CONFIG.siteTitle,
   };
 }
 
@@ -81,11 +80,18 @@ export function Layout({ children }: { children: ReactNode }) {
     sanitizeSafeUrl(bootstrap?.faviconUrl, 'src') ?? sanitizeSafeUrl(BRAND_CONFIG.faviconSrc, 'src');
 
   return (
-    <html lang={htmlLang} data-theme={htmlDataTheme} style={runtimeBrandStyle}>
+    // 防闪烁内联脚本会在水合前按 localStorage 同步改写 html[data-theme] 与 meta[name="color-scheme"]，
+    // 按 React 官方约束仅在这两个叶子属性处声明 suppressHydrationWarning，避免影响其余子树校验。
+    <html
+      lang={htmlLang}
+      data-theme={htmlDataTheme}
+      style={runtimeBrandStyle}
+      suppressHydrationWarning
+    >
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="color-scheme" content={metaColorScheme} />
+        <meta name="color-scheme" content={metaColorScheme} suppressHydrationWarning />
         <script nonce={cspNonce}>{THEME_INIT_SCRIPT}</script>
         {safeFaviconUrl ? <link rel="icon" href={safeFaviconUrl} /> : null}
         <Meta />

@@ -68,13 +68,17 @@ export function createPortalApp(options: CreatePortalAppOptions): Express {
     next();
   });
 
-  // 3. 受控同源代理（Scoped Portal Proxy）：严格白名单转发并前置阻断 /admin/**、/app/**、/open/**
-  app.use(createScopedPortalProxyMiddleware(config));
-
-  // 4. 静态资源托管：开发态交由 Vite 中间件；生产态对带哈希 /assets 下发一年不可变强缓存且缺失直返 404
+  // 3. 开发态先交由 Vite 中间件接管真实前端源码模块（避免 React Router /app/root.tsx 等被误拦为后端 /app/** API）；
+  //    生产态零 Vite 挂载，严格由代理前置拦截非门户路径
   if (viteDevServer) {
     app.use(viteDevServer.middlewares);
-  } else if (clientBuildDir) {
+  }
+
+  // 4. 受控同源代理（Scoped Portal Proxy）：严格白名单转发并前置阻断 /admin/**、/app/**、/open/**
+  app.use(createScopedPortalProxyMiddleware(config));
+
+  // 5. 生产态静态资源托管：对带哈希 /assets 下发一年不可变强缓存且缺失直返 404
+  if (!viteDevServer && clientBuildDir) {
     app.use(
       '/assets',
       express.static(path.join(clientBuildDir, 'assets'), {

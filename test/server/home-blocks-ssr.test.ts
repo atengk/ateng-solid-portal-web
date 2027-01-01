@@ -12,6 +12,7 @@ import * as notFoundModule from '~/routes/not-found';
 import * as portalLayoutModule from '~/routes/portal-layout';
 import { createPortalApp } from '../../server/app';
 import { parseServerRuntimeConfig } from '../../server/env';
+import { wrapRouteModule } from '../helpers/wrap-route-module';
 
 /**
  * 接缝一（真实 Express 5 + React Router SSR 正式首页全 10 类受控结构化区块与真 SEO 验收）：
@@ -382,7 +383,7 @@ function createHomeServerBuild(): ServerBuild {
     },
   };
   const serverRoutes: Record<string, Record<string, unknown>> = {
-    root: { id: 'root', path: '', module: rootModule },
+    root: { id: 'root', path: '', module: wrapRouteModule(rootModule) },
   };
 
   for (const sc of scopeConfigs) {
@@ -404,7 +405,7 @@ function createHomeServerBuild(): ServerBuild {
       id: sc.id,
       parentId: 'root',
       path: sc.path,
-      module: portalLayoutModule,
+      module: wrapRouteModule(portalLayoutModule),
     };
 
     const homeId = `${sc.prefix}-home`;
@@ -422,7 +423,7 @@ function createHomeServerBuild(): ServerBuild {
       imports: [],
       css: [],
     };
-    serverRoutes[homeId] = { id: homeId, parentId: sc.id, index: true, module: homeModule };
+    serverRoutes[homeId] = { id: homeId, parentId: sc.id, index: true, module: wrapRouteModule(homeModule) };
 
     const splatId = `${sc.prefix}-splat`;
     assetRoutes[splatId] = {
@@ -439,7 +440,7 @@ function createHomeServerBuild(): ServerBuild {
       imports: [],
       css: [],
     };
-    serverRoutes[splatId] = { id: splatId, parentId: sc.id, path: '*', module: notFoundModule };
+    serverRoutes[splatId] = { id: splatId, parentId: sc.id, path: '*', module: wrapRouteModule(notFoundModule) };
   }
 
   return {
@@ -604,9 +605,12 @@ describe('正式官网首页 10 类受控区块、预览闭环与 FAQPage 真 SE
       expect(html).toContain(`data-portal-block="${blockType}"`);
     }
 
-    // 未知 blockType 必须静默忽略
-    expect(html).not.toContain('ShouldNotRenderUnknownBlock');
-    expect(html).not.toContain('future_experimental_canvas');
+    // 未知 blockType 必须静默忽略（仅校验已渲染的 DOM 主体区域，避免误命中 React Router 流式序列化的 loaderData JSON）
+    const mainMatch = html.match(/<main[\s\S]*?<\/main>/);
+    expect(mainMatch).not.toBeNull();
+    const renderedMainHtml = mainMatch?.[0] ?? '';
+    expect(renderedMainHtml).not.toContain('ShouldNotRenderUnknownBlock');
+    expect(renderedMainHtml).not.toContain('future_experimental_canvas');
 
     // 首屏 Hero 无 opacity: 0 阻塞且无配图态零框架硬编码架构文案
     expect(html).not.toMatch(/opacity:\s*0(?:\D|$)/);
