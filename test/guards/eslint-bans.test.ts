@@ -59,4 +59,18 @@ describe('ESLint 四条安全与生态硬禁令', () => {
     );
     expect(serverMessages.some((m) => m.ruleId === 'no-restricted-imports')).toBe(false);
   });
+
+  it('拦截导入全量 motion.*，放行 LazyMotion + domAnimation + m 按需引入', async () => {
+    const bannedMessages = await lintSnippet(
+      'app/components/sample.tsx',
+      "import { motion } from 'motion/react';\nexport const Box = motion.div;\n",
+    );
+    expect(bannedMessages.some((m) => m.ruleId === 'no-restricted-imports' && m.severity === 2)).toBe(true);
+
+    const allowedMessages = await lintSnippet(
+      'app/components/sample.tsx',
+      "import { domAnimation, LazyMotion, MotionConfig, m } from 'motion/react';\nexport const items = [domAnimation, LazyMotion, MotionConfig, m];\n",
+    );
+    expect(allowedMessages.some((m) => m.ruleId === 'no-restricted-imports')).toBe(false);
+  });
 });

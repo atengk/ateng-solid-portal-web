@@ -31,6 +31,8 @@ export const EXT_PORTAL_ERROR_CODES = {
   URL_POLICY_VIOLATED: 131022,
   NAV_CONSTRAINT_VIOLATED: 131023,
   SITE_CODE_INVALID_OR_DUPLICATE: 131024,
+  /** 后端 @Idempotent 10 秒防重提交错误码 */
+  IDEMPOTENT_DUPLICATE: 40003,
 } as const;
 
 export type PortalEndpointKind = 'bootstrap' | 'content' | 'other';
@@ -40,6 +42,7 @@ export class PortalApiError extends Error {
   readonly httpStatus: number;
   readonly traceId?: string;
   readonly endpointKind: PortalEndpointKind;
+  readonly retryAfterSeconds?: number;
 
   constructor(params: {
     readonly code: number;
@@ -47,6 +50,7 @@ export class PortalApiError extends Error {
     readonly msg: string;
     readonly traceId?: string;
     readonly endpointKind?: PortalEndpointKind;
+    readonly retryAfterSeconds?: number;
     readonly cause?: unknown;
   }) {
     super(params.msg, { cause: params.cause });
@@ -55,6 +59,7 @@ export class PortalApiError extends Error {
     this.httpStatus = params.httpStatus;
     this.traceId = params.traceId;
     this.endpointKind = params.endpointKind ?? 'other';
+    this.retryAfterSeconds = params.retryAfterSeconds;
   }
 }
 
@@ -83,6 +88,10 @@ export function mapPortalCodeToHttpStatus(code: number, endpointKind: PortalEndp
     case EXT_PORTAL_ERROR_CODES.LEAD_CONTACT_RATE_LIMITED:
     case 429:
       return 429;
+    case EXT_PORTAL_ERROR_CODES.IDEMPOTENT_DUPLICATE:
+      return 409;
+    case 413:
+      return 413;
     case 404:
       return endpointKind === 'bootstrap' ? 503 : 404;
     case 400:

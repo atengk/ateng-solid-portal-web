@@ -197,6 +197,7 @@ html[data-theme='light'] {
   --solid-portal-surface: #ffffff;
   --solid-portal-elevated: #ffffff;
   --solid-portal-subtle: #eef1f5;
+  --solid-portal-hover: rgba(15, 23, 42, 0.045);
   --solid-portal-text-primary: #0f172a;
   --solid-portal-text-regular: #334155;
   --solid-portal-text-secondary: #475569;
@@ -204,6 +205,15 @@ html[data-theme='light'] {
   --solid-portal-primary-hover: var(--solid-portal-primary-hover-light);
   --solid-portal-primary-soft: var(--solid-portal-primary-soft-light);
   --solid-portal-primary-border: var(--solid-portal-primary-border-light);
+  --solid-portal-border: rgba(15, 23, 42, 0.1);
+  --solid-portal-border-light: rgba(15, 23, 42, 0.06);
+  --solid-portal-border-strong: rgba(15, 23, 42, 0.18);
+  --solid-portal-success: #047857;
+  --solid-portal-success-soft: #ecfdf5;
+  --solid-portal-warning: #92400e;
+  --solid-portal-warning-soft: #fffbeb;
+  --solid-portal-danger: #dc2626;
+  --solid-portal-danger-soft: #fef2f2;
   --solid-portal-code-bg: #f8fafc;
   --solid-portal-code-fg: #0f172a;
 }
@@ -215,6 +225,7 @@ html[data-theme='dark'] {
   --solid-portal-surface: #111827;
   --solid-portal-elevated: #182234;
   --solid-portal-subtle: #1e293b;
+  --solid-portal-hover: rgba(248, 250, 252, 0.06);
   --solid-portal-text-primary: #f8fafc;
   --solid-portal-text-regular: #cbd5e1;
   --solid-portal-text-secondary: #94a3b8;
@@ -222,6 +233,15 @@ html[data-theme='dark'] {
   --solid-portal-primary-hover: var(--solid-portal-primary-hover-dark);
   --solid-portal-primary-soft: var(--solid-portal-primary-soft-dark);
   --solid-portal-primary-border: var(--solid-portal-primary-border-dark);
+  --solid-portal-border: rgba(226, 232, 240, 0.13);
+  --solid-portal-border-light: rgba(226, 232, 240, 0.07);
+  --solid-portal-border-strong: rgba(226, 232, 240, 0.22);
+  --solid-portal-success: #10b981;
+  --solid-portal-success-soft: rgba(16, 185, 129, 0.15);
+  --solid-portal-warning: #f59e0b;
+  --solid-portal-warning-soft: rgba(245, 158, 11, 0.15);
+  --solid-portal-danger: #f87171;
+  --solid-portal-danger-soft: rgba(248, 113, 113, 0.16);
   --solid-portal-code-bg: #0d1320;
   --solid-portal-code-fg: #e2e8f0;
 }

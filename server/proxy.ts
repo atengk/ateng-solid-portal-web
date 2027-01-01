@@ -1,3 +1,6 @@
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type express from 'express';
 import type { PortalServerConfig } from './env';
 import {
@@ -12,13 +15,16 @@ import {
  *    POST 仅放行 /portal/leads 且强制 64KB 请求体上限（超限 413）；
  * 2. 显式拒止 /admin/**、/app/**、/open/** 等非门户路径（直接返回 404，绝不透传上游亦不落入 SSR）；
  * 3. 转发前强制剥离入站 X-Portal-Host、satoken-admin、satoken-app、X-Tenant-Id、Authorization、Cookie，
- *    并按 host:/site: 互斥规则重写站点标识头与可信 X-Forwarded-For。
+ *    并按 host:/site: 互斥规则重写站点标识头与可信 X-Forwarded-For；
+ * 4. 响应回传采用 Node 原生流式管道零缓冲透传，并对 /storage/local/download 放宽流式超时至 60s，
+ *    避免 256MB 堆上限容器并发下载 50MB 公开资料发生 OOM。
  *
  * @author Ateng
  * @since 2027-01-01
  */
 
 const LEAD_POST_MAX_BYTES = 64 * 1024;
+const LOCAL_DOWNLOAD_STREAM_TIMEOUT_MS = 60_000;
 
 const ALLOWED_PASS_THROUGH_REQUEST_HEADERS = [
   'accept',
@@ -44,7 +50,11 @@ const ALLOWED_PASS_THROUGH_RESPONSE_HEADERS = [
 
 type ProxyDecision =
   | { readonly action: 'pass-through' }
-  | { readonly action: 'proxy'; readonly isLeadPost: boolean }
+  | {
+      readonly action: 'proxy';
+      readonly isLeadPost: boolean;
+      readonly isLocalStorageDownload: boolean;
+    }
   | { readonly action: 'reject'; readonly status: 404 | 405; readonly allow?: string };
 
 function classifyProxyRequest(method: string, pathname: string): ProxyDecision {
@@ -72,7 +82,7 @@ function classifyProxyRequest(method: string, pathname: string): ProxyDecision {
   // 1. POST /portal/leads（唯一允许的写端点）
   if (pathname === '/portal/leads') {
     if (upperMethod === 'POST') {
-      return { action: 'proxy', isLeadPost: true };
+      return { action: 'proxy', isLeadPost: true, isLocalStorageDownload: false };
     }
     return { action: 'reject', status: 405, allow: 'POST' };
   }
@@ -84,7 +94,7 @@ function classifyProxyRequest(method: string, pathname: string): ProxyDecision {
 
   if (isPublicPortalRead || isPublicI18nRead || isLocalStorageDownload) {
     if (isReadMethod) {
-      return { action: 'proxy', isLeadPost: false };
+      return { action: 'proxy', isLeadPost: false, isLocalStorageDownload };
     }
     return { action: 'reject', status: 405, allow: 'GET, HEAD' };
   }
@@ -221,15 +231,32 @@ export function createScopedPortalProxyMiddleware(config: PortalServerConfig): e
     }
     upstreamHeaders.set('X-Forwarded-Proto', trustedMeta.incomingProto);
 
-    // 3. 发往后端受控上游（带硬超时防护）
+    // 3. 发往后端受控上游（按端点匹配超时并采用 Node 原生流式管道零缓冲透传）
     const upstreamUrl = `${config.apiUpstream}${parsedUrl.pathname}${parsedUrl.search}`;
+    const timeoutMs = decision.isLocalStorageDownload
+      ? Math.max(config.upstreamTimeoutMs, LOCAL_DOWNLOAD_STREAM_TIMEOUT_MS)
+      : config.upstreamTimeoutMs;
+    const abortController = new AbortController();
+    let timedOut = false;
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      abortController.abort();
+    }, timeoutMs);
+
+    const handleClientClose = () => {
+      if (!res.writableEnded) {
+        abortController.abort();
+      }
+    };
+    res.on('close', handleClientClose);
+
     try {
       const upstreamRes = await fetch(upstreamUrl, {
         method: req.method.toUpperCase(),
         headers: upstreamHeaders,
         body: requestBody ? new Uint8Array(requestBody) : undefined,
         redirect: 'manual',
-        signal: AbortSignal.timeout(config.upstreamTimeoutMs),
+        signal: abortController.signal,
       });
 
       res.status(upstreamRes.status);
@@ -243,21 +270,41 @@ export function createScopedPortalProxyMiddleware(config: PortalServerConfig): e
         res.setHeader('Cache-Control', 'private, no-store');
       }
 
-      if (req.method.toUpperCase() === 'HEAD' || upstreamRes.status === 304 || upstreamRes.status === 204) {
+      if (
+        req.method.toUpperCase() === 'HEAD' ||
+        upstreamRes.status === 304 ||
+        upstreamRes.status === 204 ||
+        !upstreamRes.body
+      ) {
+        await upstreamRes.body?.cancel().catch(() => undefined);
         res.end();
         return;
       }
 
-      const payload = Buffer.from(await upstreamRes.arrayBuffer());
-      res.send(payload);
+      // 将 Web ReadableStream 转为 Node Readable 直接管道透传至响应流（零整包堆缓冲）
+      const nodeStream = Readable.fromWeb(
+        upstreamRes.body as unknown as WebReadableStream<Uint8Array>,
+      );
+      await pipeline(nodeStream, res);
     } catch (err) {
-      const isTimeout =
-        err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-      res.setHeader('Cache-Control', 'private, no-store');
-      res
-        .status(isTimeout ? 504 : 502)
-        .type('text/plain; charset=utf-8')
-        .send(isTimeout ? 'Gateway Timeout' : 'Bad Gateway');
+      if (!res.headersSent) {
+        if (!timedOut && abortController.signal.aborted) {
+          return;
+        }
+        const isTimeout =
+          timedOut ||
+          (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError'));
+        res.setHeader('Cache-Control', 'private, no-store');
+        res
+          .status(isTimeout ? 504 : 502)
+          .type('text/plain; charset=utf-8')
+          .send(isTimeout ? 'Gateway Timeout' : 'Bad Gateway');
+      } else if (!res.destroyed && !res.writableEnded) {
+        res.destroy();
+      }
+    } finally {
+      clearTimeout(timeoutTimer);
+      res.off('close', handleClientClose);
     }
   };
 }

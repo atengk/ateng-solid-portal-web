@@ -9,7 +9,9 @@ import {
   Mail,
   MapPin,
   Menu as MenuIcon,
+  MessageSquare,
   Phone,
+  Search,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -27,9 +29,11 @@ import { ThemeSwitcher } from './ThemeSwitcher';
 /**
  * 门户完整响应式站点页壳（PortalShell）：
  * 1. 顶部草稿预览提示条槽（?previewToken 仅从 URL 读取，绝不落盘 Cookie / Storage，支持一键退出预览）；
- * 2. 吸顶导航栏：双态 Logo、两级导航与 @base-ui/react/menu 下拉、保留路径上下文的多语种切换器、
+ * 2. 吸顶导航栏：双态 Logo、两级导航与 @base-ui/react/menu 下拉（空导航自动回退内置标准 6 项业务入口，
+ *    配置任意项即 100% 切换后台树）、站内搜索入口、受 leadEnabled 门控的联系咨询主按钮、保留路径上下文的多语种切换器、
  *    三态主题切换器及基于 @base-ui/react/dialog 的无障碍移动导航抽屉；
- * 3. 双备案合规页脚骨架：站点简介、联系方式、分组页脚导航、版权声明以及 ICP / 公网安备合规外链。
+ * 3. 双备案合规页脚骨架：站点简介、联系方式、分组页脚导航（空态回退至确定存在的根业务路由组防死链）、
+ *    版权声明以及 ICP / 公网安备合规外链。
  *
  * @author Ateng
  * @since 2027-01-01
@@ -113,12 +117,129 @@ function resolveNavTarget(
   };
 }
 
-function isNavActive(currentPathname: string, targetHref: string): boolean {
-  const targetPath = targetHref.split('?')[0]?.split('#')[0] || '/';
-  if (targetPath === '/') {
-    return currentPathname === '/';
+function normalizePathname(raw: string): string {
+  const pathOnly = raw.split('?')[0]?.split('#')[0] || '/';
+  if (pathOnly.length > 1 && pathOnly.endsWith('/')) {
+    return pathOnly.slice(0, -1);
   }
-  return currentPathname === targetPath || currentPathname.startsWith(`${targetPath}/`);
+  return pathOnly || '/';
+}
+
+function isNavActive(currentPathname: string, targetHref: string, homeHref: string): boolean {
+  const current = normalizePathname(currentPathname);
+  const target = normalizePathname(targetHref);
+  const home = normalizePathname(homeHref);
+  // 站点根入口（含 /、/:locale、/s/:siteCode、/s/:siteCode/:locale）严格精确匹配，避免子路径误激活首页
+  if (target === home || target === '/') {
+    return current === target;
+  }
+  return current === target || current.startsWith(`${target}/`);
+}
+
+/** 构造空页头导航时的内置标准 6 项业务导航，保障全新站点零配置开箱可走通核心业务入口 */
+function buildFallbackHeaderNavs(messages: Readonly<PortalUiMessages>): PortalNavVO[] {
+  const items: ReadonlyArray<{ id: string; key: string; fallback: string; path: string }> = [
+    { id: 'builtin-home', key: 'portal.nav.home', fallback: '首页', path: '/' },
+    { id: 'builtin-products', key: 'portal.nav.products', fallback: '产品与方案', path: '/products' },
+    { id: 'builtin-cases', key: 'portal.nav.cases', fallback: '客户案例', path: '/cases' },
+    { id: 'builtin-news', key: 'portal.nav.news', fallback: '新闻与公告', path: '/news' },
+    { id: 'builtin-docs', key: 'portal.nav.docs', fallback: '帮助文档', path: '/docs' },
+    { id: 'builtin-downloads', key: 'portal.nav.downloads', fallback: '资料下载', path: '/downloads' },
+  ];
+
+  return items.map((item, index) => ({
+    id: item.id,
+    parentId: '0',
+    position: 'HEADER',
+    title: translatePortal(messages, item.key, item.fallback),
+    linkType: 'INTERNAL',
+    linkUrl: item.path,
+    openNewTab: false,
+    sort: index + 1,
+    visible: true,
+    children: [],
+  }));
+}
+
+/** 构造空页脚导航时的 3 组内置根路由链接组（严禁硬链未创建的 /pages/* 单页以防死链） */
+function buildFallbackFooterNavs(
+  messages: Readonly<PortalUiMessages>,
+  leadEnabled: boolean,
+): PortalNavVO[] {
+  const makeChild = (
+    id: string,
+    parentId: string,
+    key: string,
+    fallback: string,
+    path: string,
+    sort: number,
+  ): PortalNavVO => ({
+    id,
+    parentId,
+    position: 'FOOTER',
+    title: translatePortal(messages, key, fallback),
+    linkType: 'INTERNAL',
+    linkUrl: path,
+    openNewTab: false,
+    sort,
+    visible: true,
+    children: [],
+  });
+
+  const connectChildren: PortalNavVO[] = [
+    makeChild('builtin-footer-news', 'builtin-footer-connect', 'portal.nav.news', '新闻与公告', '/news', 1),
+  ];
+  if (leadEnabled) {
+    connectChildren.push(
+      makeChild('builtin-footer-contact', 'builtin-footer-connect', 'portal.nav.contact', '联系咨询', '/contact', 2),
+    );
+  }
+
+  return [
+    {
+      id: 'builtin-footer-solutions',
+      parentId: '0',
+      position: 'FOOTER',
+      title: translatePortal(messages, 'portal.footer.solutionsGroup', '产品与案例'),
+      linkType: 'GROUP',
+      linkUrl: null,
+      openNewTab: false,
+      sort: 1,
+      visible: true,
+      children: [
+        makeChild('builtin-footer-products', 'builtin-footer-solutions', 'portal.nav.products', '产品与方案', '/products', 1),
+        makeChild('builtin-footer-cases', 'builtin-footer-solutions', 'portal.nav.cases', '客户案例', '/cases', 2),
+      ],
+    },
+    {
+      id: 'builtin-footer-resources',
+      parentId: '0',
+      position: 'FOOTER',
+      title: translatePortal(messages, 'portal.footer.resourcesGroup', '文档与资源'),
+      linkType: 'GROUP',
+      linkUrl: null,
+      openNewTab: false,
+      sort: 2,
+      visible: true,
+      children: [
+        makeChild('builtin-footer-docs', 'builtin-footer-resources', 'portal.nav.docs', '帮助文档', '/docs', 1),
+        makeChild('builtin-footer-downloads', 'builtin-footer-resources', 'portal.nav.downloads', '资料下载', '/downloads', 2),
+        makeChild('builtin-footer-search', 'builtin-footer-resources', 'portal.nav.search', '站内搜索', '/search', 3),
+      ],
+    },
+    {
+      id: 'builtin-footer-connect',
+      parentId: '0',
+      position: 'FOOTER',
+      title: translatePortal(messages, 'portal.footer.connectGroup', '动态与联系'),
+      linkType: 'GROUP',
+      linkUrl: null,
+      openNewTab: false,
+      sort: 3,
+      visible: true,
+      children: connectChildren,
+    },
+  ];
 }
 
 export function PortalShell({
@@ -137,6 +258,8 @@ export function PortalShell({
   const currentLocale = bootstrap.currentLocale || defaultLocale;
   const defaultColorMode = normalizePortalColorMode(bootstrap.defaultColorMode);
   const homeHref = portalHref(scope, '/', { defaultLocale });
+  const searchHref = portalHref(scope, '/search', { defaultLocale });
+  const contactHref = portalHref(scope, '/contact', { defaultLocale });
 
   // 仅从 URL 查询串读取 previewToken，严禁写入 Cookie 或任何本地存储
   const urlSearchParams = new URLSearchParams(location.search);
@@ -151,11 +274,21 @@ export function PortalShell({
       ? bootstrap.enabledLocales
       : [currentLocale];
 
-  const headerNavs = filterAndSortNavs(bootstrap.headerNavs);
-  const footerNavs = filterAndSortNavs(bootstrap.footerNavs);
+  const configuredHeaderNavs = filterAndSortNavs(bootstrap.headerNavs);
+  const configuredFooterNavs = filterAndSortNavs(bootstrap.footerNavs);
+  // 后台一旦配置任意页头/页脚可见项即 100% 切为后台树；空数组时回退至内置标准业务路由
+  const effectiveHeaderNavs =
+    configuredHeaderNavs.length > 0 ? configuredHeaderNavs : buildFallbackHeaderNavs(messages);
+  const effectiveFooterNavs =
+    configuredFooterNavs.length > 0
+      ? configuredFooterNavs.slice(0, 3)
+      : buildFallbackFooterNavs(messages, Boolean(bootstrap.leadEnabled));
 
   const mainNavLabel = translatePortal(messages, 'portal.nav.mainLabel', '主导航');
-  const homeLabel = translatePortal(messages, 'portal.nav.home', '首页');
+  const mobileNavLabel = translatePortal(messages, 'portal.nav.mobileLabel', '移动端主导航');
+  const skipToContentLabel = translatePortal(messages, 'portal.nav.skipToContent', '跳至正文内容');
+  const searchLabel = translatePortal(messages, 'portal.nav.search', '站内搜索');
+  const contactLabel = translatePortal(messages, 'portal.nav.contact', '联系咨询');
   const menuOpenLabel = translatePortal(messages, 'portal.nav.menuOpen', '打开导航菜单');
   const menuCloseLabel = translatePortal(messages, 'portal.nav.menuClose', '关闭导航菜单');
   const localeSwitchLabel = translatePortal(messages, 'portal.locale.switch', '切换语言');
@@ -177,6 +310,12 @@ export function PortalShell({
       style={fallbackBrandStyle}
       className="flex min-h-dvh flex-col bg-portal-bg text-portal-text-regular"
     >
+      <a
+        href="#portal-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-portal-primary focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-white focus:shadow-lg"
+      >
+        {skipToContentLabel}
+      </a>
       {/* 1. 草稿预览提示条槽（仅预览态渲染，零 Cookie / Storage 持久化） */}
       {isPreviewActive ? (
         <div
@@ -217,105 +356,104 @@ export function PortalShell({
 
           {/* 桌面端两级主导航 */}
           <nav aria-label={mainNavLabel} className="hidden items-center gap-1 md:flex">
-            {headerNavs.length === 0 ? (
-              <Link
-                to={homeHref}
-                aria-current={isNavActive(location.pathname, homeHref) ? 'page' : undefined}
-                className="rounded-md px-3 py-2 text-sm font-medium text-portal-primary"
-              >
-                {homeLabel}
-              </Link>
-            ) : (
-              headerNavs.map((nav) => {
-                const visibleChildren = filterAndSortNavs(nav.children);
-                if (visibleChildren.length > 0) {
-                  return (
-                    <Menu.Root key={nav.id}>
-                      <Menu.Trigger className="inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-portal-text-secondary transition-colors hover:bg-portal-hover hover:text-portal-text-primary data-[popup-open]:bg-portal-hover data-[popup-open]:text-portal-text-primary">
-                        <span>{nav.title}</span>
-                        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 opacity-75" />
-                      </Menu.Trigger>
-                      <Menu.Portal>
-                        <Menu.Positioner sideOffset={6} align="start" className="z-50">
-                          <Menu.Popup className="min-w-44 rounded-lg border border-portal-border bg-portal-elevated p-1 shadow-lg">
-                            {visibleChildren.map((child) => {
-                              const resolved = resolveNavTarget(child, scope, defaultLocale);
-                              if (!resolved) {
-                                return null;
-                              }
-                              if (resolved.external) {
-                                return (
-                                  <Menu.LinkItem
-                                    key={child.id}
-                                    closeOnClick
-                                    href={resolved.href}
-                                    target={resolved.openNewTab ? '_blank' : undefined}
-                                    rel={resolved.openNewTab ? 'noopener noreferrer' : undefined}
-                                    className="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-portal-text-regular outline-none transition-colors data-[highlighted]:bg-portal-subtle data-[highlighted]:text-portal-text-primary"
-                                  >
-                                    <span>{child.title}</span>
-                                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
-                                  </Menu.LinkItem>
-                                );
-                              }
+            {effectiveHeaderNavs.map((nav) => {
+              const visibleChildren = filterAndSortNavs(nav.children);
+              if (visibleChildren.length > 0) {
+                return (
+                  <Menu.Root key={nav.id}>
+                    <Menu.Trigger className="inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-portal-text-secondary transition-colors hover:bg-portal-hover hover:text-portal-text-primary data-[popup-open]:bg-portal-hover data-[popup-open]:text-portal-text-primary">
+                      <span>{nav.title}</span>
+                      <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 opacity-75" />
+                    </Menu.Trigger>
+                    <Menu.Portal>
+                      <Menu.Positioner sideOffset={6} align="start" className="z-50">
+                        <Menu.Popup className="min-w-44 rounded-lg border border-portal-border bg-portal-elevated p-1 shadow-lg">
+                          {visibleChildren.map((child) => {
+                            const resolved = resolveNavTarget(child, scope, defaultLocale);
+                            if (!resolved) {
+                              return null;
+                            }
+                            if (resolved.external) {
                               return (
                                 <Menu.LinkItem
                                   key={child.id}
                                   closeOnClick
-                                  render={<Link to={resolved.href} />}
-                                  className="block rounded-md px-3 py-2 text-sm text-portal-text-regular outline-none transition-colors data-[highlighted]:bg-portal-subtle data-[highlighted]:text-portal-text-primary"
+                                  href={resolved.href}
+                                  target={resolved.openNewTab ? '_blank' : undefined}
+                                  rel={resolved.openNewTab ? 'noopener noreferrer' : undefined}
+                                  className="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-portal-text-regular outline-none transition-colors data-[highlighted]:bg-portal-subtle data-[highlighted]:text-portal-text-primary"
                                 >
-                                  {child.title}
+                                  <span>{child.title}</span>
+                                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
                                 </Menu.LinkItem>
                               );
-                            })}
-                          </Menu.Popup>
-                        </Menu.Positioner>
-                      </Menu.Portal>
-                    </Menu.Root>
-                  );
-                }
-
-                const resolved = resolveNavTarget(nav, scope, defaultLocale);
-                if (!resolved) {
-                  return null;
-                }
-                if (resolved.external) {
-                  return (
-                    <a
-                      key={nav.id}
-                      href={resolved.href}
-                      target={resolved.openNewTab ? '_blank' : undefined}
-                      rel={resolved.openNewTab ? 'noopener noreferrer' : undefined}
-                      className="inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-portal-text-secondary transition-colors hover:bg-portal-hover hover:text-portal-text-primary"
-                    >
-                      <span>{nav.title}</span>
-                      <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
-                    </a>
-                  );
-                }
-                const active = isNavActive(location.pathname, resolved.href);
-                return (
-                  <Link
-                    key={nav.id}
-                    to={resolved.href}
-                    aria-current={active ? 'page' : undefined}
-                    className={clsx(
-                      'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                      active
-                        ? 'bg-portal-primary-soft text-portal-primary'
-                        : 'text-portal-text-secondary hover:bg-portal-hover hover:text-portal-text-primary',
-                    )}
-                  >
-                    {nav.title}
-                  </Link>
+                            }
+                            return (
+                              <Menu.LinkItem
+                                key={child.id}
+                                closeOnClick
+                                render={<Link to={resolved.href} />}
+                                className="block rounded-md px-3 py-2 text-sm text-portal-text-regular outline-none transition-colors data-[highlighted]:bg-portal-subtle data-[highlighted]:text-portal-text-primary"
+                              >
+                                {child.title}
+                              </Menu.LinkItem>
+                            );
+                          })}
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.Root>
                 );
-              })
-            )}
+              }
+
+              const resolved = resolveNavTarget(nav, scope, defaultLocale);
+              if (!resolved) {
+                return null;
+              }
+              if (resolved.external) {
+                return (
+                  <a
+                    key={nav.id}
+                    href={resolved.href}
+                    target={resolved.openNewTab ? '_blank' : undefined}
+                    rel={resolved.openNewTab ? 'noopener noreferrer' : undefined}
+                    className="inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-portal-text-secondary transition-colors hover:bg-portal-hover hover:text-portal-text-primary"
+                  >
+                    <span>{nav.title}</span>
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
+                  </a>
+                );
+              }
+              const active = isNavActive(location.pathname, resolved.href, homeHref);
+              return (
+                <Link
+                  key={nav.id}
+                  to={resolved.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={clsx(
+                    'rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                    active
+                      ? 'bg-portal-primary-soft text-portal-primary'
+                      : 'text-portal-text-secondary hover:bg-portal-hover hover:text-portal-text-primary',
+                  )}
+                >
+                  {nav.title}
+                </Link>
+              );
+            })}
           </nav>
 
-          {/* 右侧工具区：语种切换 + 三态主题切换 + 移动导航抽屉 */}
+          {/* 右侧工具区：站内搜索 + 语种切换 + 三态主题切换 + 联系咨询主按钮 + 移动导航抽屉 */}
           <div className="flex items-center gap-2">
+            <Link
+              to={searchHref}
+              aria-label={searchLabel}
+              title={searchLabel}
+              data-portal-header-search="true"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-portal-border bg-portal-surface text-portal-text-secondary transition-colors hover:border-portal-border-strong hover:bg-portal-hover hover:text-portal-text-primary"
+            >
+              <Search aria-hidden="true" className="h-4 w-4" />
+            </Link>
             {enabledLocales.length > 1 ? (
               <Menu.Root>
                 <Menu.Trigger
@@ -369,6 +507,17 @@ export function PortalShell({
               className="hidden sm:inline-flex"
             />
 
+            {bootstrap.leadEnabled ? (
+              <Link
+                to={contactHref}
+                data-portal-header-contact="true"
+                className="hidden h-9 items-center gap-1.5 rounded-md bg-portal-primary px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-portal-primary-hover md:inline-flex"
+              >
+                <MessageSquare aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <span>{contactLabel}</span>
+              </Link>
+            ) : null}
+
             {/* 基于 @base-ui/react/dialog 的无障碍移动导航抽屉 */}
             <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
               <Dialog.Trigger
@@ -398,93 +547,114 @@ export function PortalShell({
                   </div>
 
                   <div className="flex-1 space-y-6 overflow-y-auto px-4 py-5">
-                    <nav aria-label={mainNavLabel} className="space-y-1">
-                      {headerNavs.length === 0 ? (
-                        <Link
-                          to={homeHref}
-                          onClick={() => setDrawerOpen(false)}
-                          className="block rounded-md px-3 py-2 text-sm font-medium text-portal-primary"
-                        >
-                          {homeLabel}
-                        </Link>
-                      ) : (
-                        headerNavs.map((nav) => {
-                          const visibleChildren = filterAndSortNavs(nav.children);
-                          if (visibleChildren.length > 0) {
-                            return (
-                              <div key={nav.id} className="space-y-1 py-1">
-                                <p className="px-3 text-xs font-semibold uppercase tracking-wider text-portal-text-muted">
-                                  {nav.title}
-                                </p>
-                                <div className="space-y-0.5 pl-2">
-                                  {visibleChildren.map((child) => {
-                                    const resolved = resolveNavTarget(child, scope, defaultLocale);
-                                    if (!resolved) {
-                                      return null;
-                                    }
-                                    if (resolved.external) {
-                                      return (
-                                        <a
-                                          key={child.id}
-                                          href={resolved.href}
-                                          target={resolved.openNewTab ? '_blank' : undefined}
-                                          rel={resolved.openNewTab ? 'noopener noreferrer' : undefined}
-                                          onClick={() => setDrawerOpen(false)}
-                                          className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-portal-text-regular hover:bg-portal-hover"
-                                        >
-                                          <span>{child.title}</span>
-                                          <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
-                                        </a>
-                                      );
-                                    }
-                                    return (
-                                      <Link
-                                        key={child.id}
-                                        to={resolved.href}
-                                        onClick={() => setDrawerOpen(false)}
-                                        className="block rounded-md px-3 py-2 text-sm text-portal-text-regular hover:bg-portal-hover"
-                                      >
-                                        {child.title}
-                                      </Link>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            );
-                          }
-
-                          const resolved = resolveNavTarget(nav, scope, defaultLocale);
-                          if (!resolved) {
-                            return null;
-                          }
-                          if (resolved.external) {
-                            return (
-                              <a
-                                key={nav.id}
-                                href={resolved.href}
-                                target={resolved.openNewTab ? '_blank' : undefined}
-                                rel={resolved.openNewTab ? 'noopener noreferrer' : undefined}
-                                onClick={() => setDrawerOpen(false)}
-                                className="flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-portal-text-regular hover:bg-portal-hover"
-                              >
-                                <span>{nav.title}</span>
-                                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
-                              </a>
-                            );
-                          }
+                    <nav aria-label={mobileNavLabel} className="space-y-1">
+                      {effectiveHeaderNavs.map((nav) => {
+                        const visibleChildren = filterAndSortNavs(nav.children);
+                        if (visibleChildren.length > 0) {
                           return (
-                            <Link
-                              key={nav.id}
-                              to={resolved.href}
-                              onClick={() => setDrawerOpen(false)}
-                              className="block rounded-md px-3 py-2 text-sm font-medium text-portal-text-regular hover:bg-portal-hover"
-                            >
-                              {nav.title}
-                            </Link>
+                            <div key={nav.id} className="space-y-1 py-1">
+                              <p className="px-3 text-xs font-semibold uppercase tracking-wider text-portal-text-muted">
+                                {nav.title}
+                              </p>
+                              <div className="space-y-0.5 pl-2">
+                                {visibleChildren.map((child) => {
+                                  const resolved = resolveNavTarget(child, scope, defaultLocale);
+                                  if (!resolved) {
+                                    return null;
+                                  }
+                                  if (resolved.external) {
+                                    return (
+                                      <a
+                                        key={child.id}
+                                        href={resolved.href}
+                                        target={resolved.openNewTab ? '_blank' : undefined}
+                                        rel={resolved.openNewTab ? 'noopener noreferrer' : undefined}
+                                        onClick={() => setDrawerOpen(false)}
+                                        className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-portal-text-regular hover:bg-portal-hover"
+                                      >
+                                        <span>{child.title}</span>
+                                        <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
+                                      </a>
+                                    );
+                                  }
+                                  return (
+                                    <Link
+                                      key={child.id}
+                                      to={resolved.href}
+                                      onClick={() => setDrawerOpen(false)}
+                                      className="block rounded-md px-3 py-2 text-sm text-portal-text-regular hover:bg-portal-hover"
+                                    >
+                                      {child.title}
+                                    </Link>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           );
-                        })
-                      )}
+                        }
+
+                        const resolved = resolveNavTarget(nav, scope, defaultLocale);
+                        if (!resolved) {
+                          return null;
+                        }
+                        if (resolved.external) {
+                          return (
+                            <a
+                              key={nav.id}
+                              href={resolved.href}
+                              target={resolved.openNewTab ? '_blank' : undefined}
+                              rel={resolved.openNewTab ? 'noopener noreferrer' : undefined}
+                              onClick={() => setDrawerOpen(false)}
+                              className="flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-portal-text-regular hover:bg-portal-hover"
+                            >
+                              <span>{nav.title}</span>
+                              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
+                            </a>
+                          );
+                        }
+                        const active = isNavActive(location.pathname, resolved.href, homeHref);
+                        return (
+                          <Link
+                            key={nav.id}
+                            to={resolved.href}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={() => setDrawerOpen(false)}
+                            className={clsx(
+                              'block rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                              active
+                                ? 'bg-portal-primary-soft text-portal-primary'
+                                : 'text-portal-text-regular hover:bg-portal-hover',
+                            )}
+                          >
+                            {nav.title}
+                          </Link>
+                        );
+                      })}
                     </nav>
+
+                    {/* 移动抽屉快捷入口：站内搜索与受 leadEnabled 门控的联系咨询主按钮 */}
+                    <div className="space-y-2 border-t border-portal-border pt-4">
+                      <Link
+                        to={searchHref}
+                        data-portal-drawer-search="true"
+                        onClick={() => setDrawerOpen(false)}
+                        className="flex items-center justify-center gap-2 rounded-md border border-portal-border bg-portal-canvas px-3 py-2 text-sm font-medium text-portal-text-secondary transition-colors hover:border-portal-border-strong hover:bg-portal-hover hover:text-portal-text-primary"
+                      >
+                        <Search aria-hidden="true" className="h-4 w-4" />
+                        <span>{searchLabel}</span>
+                      </Link>
+                      {bootstrap.leadEnabled ? (
+                        <Link
+                          to={contactHref}
+                          data-portal-drawer-contact="true"
+                          onClick={() => setDrawerOpen(false)}
+                          className="flex items-center justify-center gap-2 rounded-md bg-portal-primary px-3 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-portal-primary-hover"
+                        >
+                          <MessageSquare aria-hidden="true" className="h-4 w-4" />
+                          <span>{contactLabel}</span>
+                        </Link>
+                      ) : null}
+                    </div>
 
                     {enabledLocales.length > 1 ? (
                       <div className="space-y-2 border-t border-portal-border pt-4">
@@ -535,7 +705,10 @@ export function PortalShell({
       </header>
 
       {/* 3. 主内容区 */}
-      <main className="mx-auto w-full max-w-[var(--solid-portal-max-w)] flex-1 px-4 py-8 sm:px-6 lg:py-12">
+      <main
+        id="portal-main-content"
+        className="mx-auto w-full max-w-[var(--solid-portal-max-w)] flex-1 px-4 py-8 sm:px-6 lg:py-12"
+      >
         {children}
       </main>
 
@@ -595,7 +768,7 @@ export function PortalShell({
 
             {/* 分组页脚导航列 */}
             <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:col-span-7">
-              {footerNavs.slice(0, 3).map((group) => {
+              {effectiveFooterNavs.map((group) => {
                 const groupChildren = filterAndSortNavs(group.children);
                 const resolvedGroup = resolveNavTarget(group, scope, defaultLocale);
                 return (

@@ -197,7 +197,15 @@ describe('PortalShell 页壳与多语种/抽屉交互', () => {
       expect(zhOption).toHaveAttribute('href', '/s/acme/products/cloud?tab=specs');
     });
 
-    // 3. 双备案页脚合规链接
+    // 3. 双备案页脚合规链接与顶栏搜索/联系入口
+    const headerSearchLink = document.querySelector<HTMLAnchorElement>('[data-portal-header-search="true"]');
+    expect(headerSearchLink).not.toBeNull();
+    expect(headerSearchLink?.getAttribute('href')).toBe('/s/acme/search');
+
+    const headerContactLink = document.querySelector<HTMLAnchorElement>('[data-portal-header-contact="true"]');
+    expect(headerContactLink).not.toBeNull();
+    expect(headerContactLink?.getAttribute('href')).toBe('/s/acme/contact');
+
     const icpLink = screen.getByRole('link', { name: '浙ICP备20270008号-1' });
     expect(icpLink).toHaveAttribute('target', '_blank');
     expect(icpLink).toHaveAttribute('rel', 'noopener noreferrer');
@@ -205,6 +213,133 @@ describe('PortalShell 页壳与多语种/抽屉交互', () => {
     const policeLink = screen.getByRole('link', { name: '浙公网安备33010602000008号' });
     expect(policeLink).toHaveAttribute('target', '_blank');
     expect(policeLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('空 headerNavs/footerNavs 时自动回退内置标准业务导航，配置后台导航后 100% 切换为后台树，且 leadEnabled 精准门控联系入口', async () => {
+    const messages = getBuiltinPortalMessages('zh-CN');
+
+    // 场景 A：空导航 + leadEnabled=false -> 自动回退 6 项内置顶栏导航与确定存在的根页脚组，且顶栏/抽屉/页脚均隐藏联系入口
+    const emptyNavBootstrap = makeSampleBootstrap({
+      headerNavs: [],
+      footerNavs: [],
+      leadEnabled: false,
+    });
+
+    const EmptyStub = createRoutesStub([
+      {
+        path: '/en-US/*',
+        Component() {
+          return (
+            <PortalShell
+              bootstrap={{ ...emptyNavBootstrap, currentLocale: 'en-US' }}
+              scope={{ siteCode: null, locale: 'en-US' }}
+              messages={messages}
+            >
+              <div>空导航开箱验证</div>
+            </PortalShell>
+          );
+        },
+      },
+    ]);
+
+    const { unmount } = render(<EmptyStub initialEntries={['/en-US/products']} />);
+
+    const mainNav = screen.getByRole('navigation', { name: '主导航' });
+    const navLinks = Array.from(mainNav.querySelectorAll('a'));
+    expect(navLinks.map((a) => a.getAttribute('href'))).toEqual([
+      '/en-US',
+      '/en-US/products',
+      '/en-US/cases',
+      '/en-US/news',
+      '/en-US/docs',
+      '/en-US/downloads',
+    ]);
+
+    // 顶栏显示搜索入口、隐藏联系按钮（leadEnabled=false）
+    expect(document.querySelector('[data-portal-header-search="true"]')?.getAttribute('href')).toBe(
+      '/en-US/search',
+    );
+    expect(document.querySelector('[data-portal-header-contact="true"]')).toBeNull();
+
+    // 打开移动抽屉：包含站内搜索，不含联系按钮
+    fireEvent.click(screen.getByRole('button', { name: '打开导航菜单' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(document.querySelector('[data-portal-drawer-search="true"]')?.getAttribute('href')).toBe(
+        '/en-US/search',
+      );
+      expect(document.querySelector('[data-portal-drawer-contact="true"]')).toBeNull();
+    });
+
+    // 页脚回退仅包含确定存在的根业务路由，不含未创建的 /pages/* 死链与联系页
+    const footer = document.querySelector('footer');
+    const footerHrefs = Array.from(footer?.querySelectorAll('a') ?? []).map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(footerHrefs).toContain('/en-US/products');
+    expect(footerHrefs).toContain('/en-US/downloads');
+    expect(footerHrefs).toContain('/en-US/search');
+    expect(footerHrefs.some((href) => href?.includes('/pages/'))).toBe(false);
+    expect(footerHrefs).not.toContain('/en-US/contact');
+
+    unmount();
+
+    // 场景 B：后台一旦配置任意页头导航项 -> 100% 切回后台导航树，同时 leadEnabled=true 时顶栏与抽屉均呈现联系入口
+    const configuredBootstrap = makeSampleBootstrap({
+      headerNavs: [
+        {
+          id: 'custom-1',
+          parentId: '0',
+          position: 'HEADER',
+          title: '定制生态',
+          linkType: 'INTERNAL',
+          linkUrl: '/pages/eco',
+          openNewTab: false,
+          sort: 1,
+          visible: true,
+          children: [],
+        },
+      ],
+      leadEnabled: true,
+    });
+
+    const ConfiguredStub = createRoutesStub([
+      {
+        path: '/',
+        Component() {
+          return (
+            <PortalShell
+              bootstrap={configuredBootstrap}
+              scope={{ siteCode: null, locale: null }}
+              messages={messages}
+            >
+              <div>后台导航验证</div>
+            </PortalShell>
+          );
+        },
+      },
+    ]);
+
+    render(<ConfiguredStub initialEntries={['/']} />);
+
+    const configuredMainNav = screen.getByRole('navigation', { name: '主导航' });
+    const configuredLinks = Array.from(configuredMainNav.querySelectorAll('a'));
+    expect(configuredLinks).toHaveLength(1);
+    expect(configuredLinks[0]?.textContent).toBe('定制生态');
+    expect(configuredLinks[0]?.getAttribute('href')).toBe('/pages/eco');
+    expect(document.querySelector('[data-portal-header-contact="true"]')?.getAttribute('href')).toBe(
+      '/contact',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '打开导航菜单' }));
+    await waitFor(() => {
+      expect(document.querySelector('[data-portal-drawer-search="true"]')?.getAttribute('href')).toBe(
+        '/search',
+      );
+      expect(document.querySelector('[data-portal-drawer-contact="true"]')?.getAttribute('href')).toBe(
+        '/contact',
+      );
+    });
   });
 
   it('通过 @base-ui/react Dialog 移动抽屉无障碍展开并收起导航面板', async () => {

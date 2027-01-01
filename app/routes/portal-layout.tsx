@@ -22,6 +22,7 @@ import {
   normalizeRouteSiteCodeSegment,
   type RouteScope,
 } from '~/lib/route-scope';
+import { resolveCanonicalPublicOrigin } from '~/lib/seo';
 import { parseServerRuntimeConfig } from '../../server/env';
 import type { Route } from './+types/portal-layout';
 
@@ -29,7 +30,8 @@ import type { Route } from './+types/portal-layout';
  * 门户 4 态共享路由作用域布局壳（portal-layout）：
  * 1. 校验路径中的 :siteCode 与 :locale（非合法 BCP-47 路径先验站点归属，有效站回落站点壳 404，无效站落中性 404）；
  * 2. 以互斥 Site Host Key 调 /portal/bootstrap 并弱联动加载 ext-i18n UI 词典；
- * 3. 若显式 :locale 等于站点动态 defaultLocale，返回 301 永久重定向至无前缀规范路径；
+ * 3. 若显式 :locale 等于站点动态 defaultLocale，返回规范化重定向：携带 previewToken 时改返 302 + private, no-store
+ *    + noindex，无令牌保持 301 + Vary: Host，杜绝预览令牌进入公共缓存；
  * 4. 完整承接全错码 404/403/503 分层防泄漏响应头与 ErrorBoundary 渲染。
  *
  * @author Ateng
@@ -46,6 +48,8 @@ export interface PortalLayoutLoaderData {
   readonly bootstrap: PortalBootstrapVO;
   readonly messages: PortalUiMessages;
   readonly previewMode: boolean;
+  /** 经零反射策略收敛后的站点权威公网基址（仅来自 primaryDomain -> PORTAL_PUBLIC_ORIGIN，供子路由 meta() 同构消费） */
+  readonly canonicalOrigin?: string | null;
 }
 
 export function headers({ loaderHeaders, errorHeaders }: HeadersArgs): Headers {
@@ -200,9 +204,18 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     );
   }
 
-  // 4. 命中站点动态 defaultLocale 前缀时返回 301 永久归一重定向（保留查询串）
+  // 4. 命中站点动态 defaultLocale 前缀时返回归一重定向（携带 previewToken 时严格改返 302 + private, no-store 防污染公网缓存）
   const canonicalRedirect = buildDefaultLocaleCanonicalRedirect(url, scope, bootstrap.defaultLocale);
   if (canonicalRedirect) {
+    if (previewToken) {
+      throw redirect(canonicalRedirect, {
+        status: 302,
+        headers: {
+          'Cache-Control': PRIVATE_NO_STORE,
+          'X-Robots-Tag': NOINDEX_HEADER,
+        },
+      });
+    }
     throw redirect(canonicalRedirect, {
       status: 301,
       headers: {
@@ -232,6 +245,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     }
   }
 
+  const canonicalOrigin = resolveCanonicalPublicOrigin(
+    bootstrap.primaryDomain,
+    config.publicOrigin,
+  );
+
   return data<PortalLayoutLoaderData>(
     {
       scope,
@@ -239,6 +257,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       bootstrap,
       messages,
       previewMode: Boolean(bootstrap.previewMode || previewToken),
+      canonicalOrigin,
     },
     {
       status: 200,

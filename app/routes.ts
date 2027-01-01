@@ -17,6 +17,9 @@ function buildScopedChildRoutes(scopeId: string): RouteConfigEntry[] {
 }
 
 export default [
+  // 0. 顶层 SEO 资源路由（严格置于动态 :locale 之前，避免被误匹配为语种前缀）
+  route('sitemap.xml', 'routes/sitemap-xml.ts', { id: 'portal-sitemap-xml' }),
+  route('robots.txt', 'routes/robots-txt.ts', { id: 'portal-robots-txt' }),
   // 1. 兜底站点编码 + 次语种作用域（/s/:siteCode/:locale/**）
   route(
     's/:siteCode/:locale',

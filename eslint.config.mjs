@@ -14,6 +14,19 @@ import tseslint from 'typescript-eslint';
  * @author Ateng
  * @since 2027-01-01
  */
+const GLOBAL_BANNED_IMPORT_PATHS = [
+  {
+    name: 'motion/react',
+    importNames: ['motion'],
+    message:
+      '严禁全站引入全量 motion.*，请仅使用 LazyMotion(domAnimation, strict) + m.* 以守住首屏性能预算。',
+  },
+  {
+    name: 'framer-motion',
+    message: '请统一从 motion/react 按需引入 LazyMotion / MotionConfig / m，禁止引入 framer-motion。',
+  },
+];
+
 const GLOBAL_BANNED_IMPORT_PATTERNS = [
   {
     group: ['@atengk/*'],
@@ -71,6 +84,7 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: GLOBAL_BANNED_IMPORT_PATHS,
           patterns: CLIENT_BANNED_IMPORT_PATTERNS,
         },
       ],
@@ -88,6 +102,7 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: GLOBAL_BANNED_IMPORT_PATHS,
           patterns: GLOBAL_BANNED_IMPORT_PATTERNS,
         },
       ],

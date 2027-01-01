@@ -4,6 +4,12 @@ import { SafeMarkdownView } from '~/components/SafeMarkdownView';
 import { BRAND_CONFIG } from '~/config/brand';
 import { getBuiltinPortalMessages, translatePortal } from '~/lib/i18n';
 import { compileMarkdownToSafeHast } from '~/lib/markdown.server';
+import {
+  buildOrganizationJsonLd,
+  buildPortalMeta,
+  buildWebSiteJsonLd,
+  extractPortalLayoutMatch,
+} from '~/lib/seo';
 import { normalizePortalColorMode } from '~/lib/theme';
 import type { Route } from './+types/home';
 import type { PortalLayoutLoaderData } from './portal-layout';
@@ -40,27 +46,22 @@ const VERIFICATION_MARKDOWN_EN = [
 ].join('\n\n');
 
 export function meta({ matches }: Route.MetaArgs) {
-  let siteTitle = BRAND_CONFIG.siteTitle;
-  let description = BRAND_CONFIG.metaDescription;
+  const layout = extractPortalLayoutMatch(matches);
+  const bootstrap = layout?.bootstrap;
+  const canonicalOrigin = layout?.canonicalOrigin;
 
-  for (let index = matches.length - 1; index >= 0; index -= 1) {
-    const candidate = matches[index]?.loaderData as Partial<PortalLayoutLoaderData> | undefined;
-    if (candidate?.bootstrap) {
-      const name = candidate.bootstrap.siteName?.trim() || BRAND_CONFIG.shortName;
-      const suffix = candidate.bootstrap.seoTitleSuffix?.trim();
-      siteTitle = suffix ? `${name} - ${suffix}` : name;
-      description =
-        candidate.bootstrap.seoDescription?.trim() ||
-        candidate.bootstrap.siteTagline?.trim() ||
-        BRAND_CONFIG.metaDescription;
-      break;
-    }
-  }
-
-  return [
-    { title: siteTitle },
-    { name: 'description', content: description },
-  ];
+  return buildPortalMeta({
+    bootstrap,
+    scope: layout?.scope,
+    canonicalOrigin,
+    previewMode: layout?.previewMode,
+    innerPath: '/',
+    isHome: true,
+    jsonLd: [
+      buildOrganizationJsonLd({ bootstrap, canonicalOrigin }),
+      buildWebSiteJsonLd({ bootstrap, canonicalOrigin }),
+    ],
+  });
 }
 
 export async function loader({ params }: Route.LoaderArgs) {

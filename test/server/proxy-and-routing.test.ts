@@ -2,11 +2,17 @@ import http, { type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { ServerBuild } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { PortalBootstrapVO } from '~/api/types';
+import * as entryServerModule from '~/entry.server';
 import {
   buildDefaultLocaleCanonicalRedirect,
   parseRouteScope,
   portalHref,
-} from '../../app/lib/route-scope';
+} from '~/lib/route-scope';
+import * as rootModule from '~/root';
+import * as homeModule from '~/routes/home';
+import * as notFoundModule from '~/routes/not-found';
+import * as portalLayoutModule from '~/routes/portal-layout';
 import { createPortalApp } from '../../server/app';
 import { parseServerRuntimeConfig } from '../../server/env';
 import { normalizeIncomingHost, normalizeOptionalSiteCode, resolveSiteHostKey } from '../../server/host';
@@ -96,6 +102,155 @@ const DUMMY_BUILD = {
   routes: {},
   ssr: true,
 } as unknown as ServerBuild;
+
+function makeRedirectBootstrap(overrides: Partial<PortalBootstrapVO> = {}): PortalBootstrapVO {
+  return {
+    siteId: '2001',
+    siteCode: 'acme',
+    primaryDomain: 'www.acme.example.com',
+    defaultLocale: 'zh-CN',
+    currentLocale: 'zh-CN',
+    enabledLocales: ['zh-CN', 'en-US'],
+    siteName: '云升智造',
+    siteTagline: '企业级数字门户',
+    slogan: null,
+    seoTitleSuffix: '云升智造',
+    seoDescription: null,
+    seoKeywords: null,
+    themePrimaryColor: '#0F766E',
+    defaultColorMode: 'system',
+    logoUrl: null,
+    darkLogoUrl: null,
+    faviconUrl: null,
+    icpNumber: null,
+    icpUrl: null,
+    policeNumber: null,
+    policeUrl: null,
+    contactEmail: null,
+    contactPhone: null,
+    contactAddress: null,
+    copyrightText: null,
+    footerSummary: null,
+    socialLinks: [],
+    headerNavs: [],
+    footerNavs: [],
+    leadEnabled: true,
+    leadCaptchaEnabled: true,
+    siteVersion: 1,
+    previewMode: false,
+    ...overrides,
+  };
+}
+
+function createRedirectTestServerBuild(): ServerBuild {
+  const scopeConfigs = [
+    { id: 'scope-site-locale', path: 's/:siteCode/:locale', prefix: 'site-locale' },
+    { id: 'scope-site', path: 's/:siteCode', prefix: 'site' },
+    { id: 'scope-locale', path: ':locale', prefix: 'locale' },
+    { id: 'scope-root', path: undefined, prefix: 'root' },
+  ];
+
+  const assetRoutes: Record<string, Record<string, unknown>> = {
+    root: {
+      id: 'root',
+      path: '',
+      module: '/assets/root.js',
+      hasAction: false,
+      hasLoader: true,
+      hasClientAction: false,
+      hasClientLoader: false,
+      hasClientMiddleware: false,
+      hasErrorBoundary: true,
+      imports: [],
+      css: [],
+    },
+  };
+  const serverRoutes: Record<string, Record<string, unknown>> = {
+    root: { id: 'root', path: '', module: rootModule },
+  };
+
+  for (const sc of scopeConfigs) {
+    assetRoutes[sc.id] = {
+      id: sc.id,
+      parentId: 'root',
+      path: sc.path,
+      module: `/assets/${sc.id}.js`,
+      hasAction: false,
+      hasLoader: true,
+      hasClientAction: false,
+      hasClientLoader: false,
+      hasClientMiddleware: false,
+      hasErrorBoundary: true,
+      imports: [],
+      css: [],
+    };
+    serverRoutes[sc.id] = {
+      id: sc.id,
+      parentId: 'root',
+      path: sc.path,
+      module: portalLayoutModule,
+    };
+
+    const homeId = `${sc.prefix}-home`;
+    assetRoutes[homeId] = {
+      id: homeId,
+      parentId: sc.id,
+      index: true,
+      module: `/assets/${homeId}.js`,
+      hasAction: false,
+      hasLoader: true,
+      hasClientAction: false,
+      hasClientLoader: false,
+      hasClientMiddleware: false,
+      hasErrorBoundary: false,
+      imports: [],
+      css: [],
+    };
+    serverRoutes[homeId] = { id: homeId, parentId: sc.id, index: true, module: homeModule };
+
+    const splatId = `${sc.prefix}-splat`;
+    assetRoutes[splatId] = {
+      id: splatId,
+      parentId: sc.id,
+      path: '*',
+      module: `/assets/${splatId}.js`,
+      hasAction: false,
+      hasLoader: true,
+      hasClientAction: false,
+      hasClientLoader: false,
+      hasClientMiddleware: false,
+      hasErrorBoundary: false,
+      imports: [],
+      css: [],
+    };
+    serverRoutes[splatId] = { id: splatId, parentId: sc.id, path: '*', module: notFoundModule };
+  }
+
+  return {
+    assets: {
+      entry: { module: '/assets/entry.client.js', imports: [] },
+      routes: assetRoutes,
+      url: '/assets/manifest.js',
+      version: 'test-proxy-redirect',
+    },
+    assetsBuildDirectory: 'build/client',
+    basename: '/',
+    entry: { module: entryServerModule },
+    future: {
+      unstable_optimizeDeps: false,
+      unstable_subResourceIntegrity: false,
+      v8_middleware: false,
+      v8_splitRouteModules: false,
+      v8_viteEnvironmentApi: false,
+    },
+    isSpaMode: false,
+    publicPath: '/',
+    routes: serverRoutes,
+    ssr: true,
+    routeDiscovery: { mode: 'lazy', manifestPath: '/__manifest' },
+    allowedActionOrigins: false,
+  } as unknown as ServerBuild;
+}
 
 describe('Scoped Portal Proxy、代理信任与 Route Scope（接缝一）', () => {
   const servers: Server[] = [];
@@ -307,5 +462,122 @@ describe('Scoped Portal Proxy、代理信任与 Route Scope（接缝一）', () 
       'zh-CN',
     );
     expect(nonDefault).toBeNull();
+  });
+
+  it('以 Node 原生流式管道无损透传大载荷本地下载响应，完整保留 Content-Disposition 与互斥 X-Portal-Site-Code', async () => {
+    const chunkCount = 16;
+    const chunkSize = 32 * 1024;
+    const expectedTotalBytes = chunkCount * chunkSize;
+    const expectedDisposition = 'attachment; filename="whitepaper-v2.pdf"';
+
+    const upstream = await startFakeUpstream((req, res) => {
+      if (req.url.startsWith('/storage/local/download')) {
+        res.writeHead(200, {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': expectedDisposition,
+          'Content-Length': String(expectedTotalBytes),
+          'Cache-Control': 'private, max-age=60',
+          'Set-Cookie': 'leak=forbidden',
+        });
+        let sent = 0;
+        const pushNext = () => {
+          if (sent >= chunkCount) {
+            res.end();
+            return;
+          }
+          const buf = Buffer.alloc(chunkSize, 65 + (sent % 26));
+          sent += 1;
+          res.write(buf);
+          setImmediate(pushNext);
+        };
+        pushNext();
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    servers.push(upstream.server);
+
+    const config = parseServerRuntimeConfig(['--production'], {
+      API_UPSTREAM: upstream.baseUrl,
+      PORTAL_TRUST_PROXY: 'loopback',
+    });
+    const portal = await startPortalServer(createPortalApp({ config, serverBuild: DUMMY_BUILD }));
+    servers.push(portal.server);
+
+    const res = await fetch(`${portal.baseUrl}/storage/local/download?token=signed_123`, {
+      headers: {
+        'X-Forwarded-Host': 'www.tenant-a.com',
+        'X-Portal-Site-Code': 'acme',
+      },
+    });
+    const bodyBytes = new Uint8Array(await res.arrayBuffer());
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toBe(expectedDisposition);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(bodyBytes.byteLength).toBe(expectedTotalBytes);
+    expect(bodyBytes[0]).toBe(65);
+    expect(bodyBytes[expectedTotalBytes - 1]).toBe(65 + ((chunkCount - 1) % 26));
+
+    // 确认互斥不变量：携带合法 X-Portal-Site-Code 时绝不同时发 X-Portal-Host
+    expect(upstream.recorded[0]?.headers['x-portal-site-code']).toBe('acme');
+    expect(upstream.recorded[0]?.headers['x-portal-host']).toBeUndefined();
+  });
+
+  it('portal-layout 命中默认语种前缀重定向时：携带 previewToken 返 302 + private, no-store，无令牌保持 301 + Vary: Host', async () => {
+    const upstream = await startFakeUpstream((req, res) => {
+      const parsed = new URL(req.url, 'http://127.0.0.1');
+      if (parsed.pathname === '/portal/bootstrap') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            code: 200,
+            msg: 'ok',
+            data: makeRedirectBootstrap({
+              previewMode: Boolean(parsed.searchParams.get('previewToken')),
+            }),
+          }),
+        );
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    servers.push(upstream.server);
+
+    const config = parseServerRuntimeConfig(['--production'], {
+      API_UPSTREAM: upstream.baseUrl,
+      PORTAL_TRUST_PROXY: 'loopback',
+      PORTAL_CACHE_TTL_MS: '0',
+    });
+    const portal = await startPortalServer(
+      createPortalApp({ config, serverBuild: createRedirectTestServerBuild() }),
+    );
+    servers.push(portal.server);
+
+    // 1. 携带 previewToken 命中默认语种 /zh-CN：必须返回 302 + private, no-store + noindex
+    const previewRedirect = await fetch(
+      `${portal.baseUrl}/zh-CN?previewToken=ptk_secret&from=admin`,
+      {
+        redirect: 'manual',
+        headers: { 'X-Forwarded-Host': 'www.acme.example.com' },
+      },
+    );
+    expect(previewRedirect.status).toBe(302);
+    expect(previewRedirect.headers.get('location')).toBe('/?previewToken=ptk_secret&from=admin');
+    expect(previewRedirect.headers.get('cache-control')).toBe('private, no-store');
+    expect(previewRedirect.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+
+    // 2. 无 previewToken 命中默认语种 /zh-CN：保持 301 永久重定向 + Vary: Host
+    const publicRedirect = await fetch(`${portal.baseUrl}/zh-CN?ref=nav`, {
+      redirect: 'manual',
+      headers: { 'X-Forwarded-Host': 'www.acme.example.com' },
+    });
+    expect(publicRedirect.status).toBe(301);
+    expect(publicRedirect.headers.get('location')).toBe('/?ref=nav');
+    expect(publicRedirect.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(publicRedirect.headers.get('vary')).toContain('Host');
   });
 });

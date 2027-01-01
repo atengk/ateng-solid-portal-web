@@ -11,6 +11,7 @@
   --color-portal-surface: var(--solid-portal-surface);
   --color-portal-elevated: var(--solid-portal-elevated);
   --color-portal-subtle: var(--solid-portal-subtle);
+  --color-portal-hover: var(--solid-portal-hover);
   --color-portal-text-primary: var(--solid-portal-text-primary);
   --color-portal-text-regular: var(--solid-portal-text-regular);
   --color-portal-text-secondary: var(--solid-portal-text-secondary);
@@ -23,6 +24,12 @@
   --color-portal-border: var(--solid-portal-border);
   --color-portal-border-light: var(--solid-portal-border-light);
   --color-portal-border-strong: var(--solid-portal-border-strong);
+  --color-portal-success: var(--solid-portal-success);
+  --color-portal-success-soft: var(--solid-portal-success-soft);
+  --color-portal-warning: var(--solid-portal-warning);
+  --color-portal-warning-soft: var(--solid-portal-warning-soft);
+  --color-portal-danger: var(--solid-portal-danger);
+  --color-portal-danger-soft: var(--solid-portal-danger-soft);
 }
 
 html {
@@ -54,4 +61,11 @@ body {
   box-shadow:
     0 0 0 2px var(--solid-portal-surface),
     0 0 0 4px var(--solid-portal-primary);
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
