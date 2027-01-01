@@ -1,10 +1,11 @@
 import { clsx } from 'clsx';
-import { ArrowRight, Pin } from 'lucide-react';
+import { ArrowRight, Eye, Pin } from 'lucide-react';
 import { Link } from 'react-router';
 import type { PortalEntryCardVO } from '~/api/types';
 import { translatePortal, type PortalUiMessages } from '~/lib/i18n';
 import {
   extractCaseCardMeta,
+  extractNewsArticleMeta,
   extractProductSpecCount,
   formatPortalDate,
 } from '~/lib/portal-content';
@@ -209,10 +210,13 @@ export function PortalNewsCard({
   });
   const safeCover = sanitizeSafeUrl(card.coverUrl, 'src');
   const publishDate = formatPortalDate(card.publishTime ?? card.updateTime);
+  const { tags } = extractNewsArticleMeta(card.extraI18n, card.extra);
+  const viewCount = Number(card.viewCount ?? 0);
   const typeLabel = isNotice
     ? translatePortal(messages, 'portal.home.newsTypeNotice', '企业公告')
     : translatePortal(messages, 'portal.home.newsTypeNews', '新闻资讯');
   const pinnedLabel = translatePortal(messages, 'portal.home.pinned', '置顶');
+  const viewsSuffix = translatePortal(messages, 'portal.common.views', '次阅读');
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-portal-border bg-portal-surface transition-colors hover:border-portal-primary-border">
@@ -271,6 +275,31 @@ export function PortalNewsCard({
           <p className="mt-2.5 line-clamp-3 flex-1 text-sm leading-6 text-portal-text-secondary">
             {card.summary}
           </p>
+        ) : (
+          <div className="flex-1" />
+        )}
+
+        {(tags.length > 0 || viewCount > 0) ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-portal-border-light pt-3 text-xs text-portal-text-muted">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tags.slice(0, 3).map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded bg-portal-canvas px-2 py-0.5 text-[11px] text-portal-text-secondary"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+            {viewCount > 0 ? (
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>
+                  {viewCount} {viewsSuffix}
+                </span>
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </article>

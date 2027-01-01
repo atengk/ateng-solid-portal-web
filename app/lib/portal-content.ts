@@ -147,6 +147,143 @@ export function extractProductSpecCount(card: PortalEntryCardVO): number {
   return extractLocalizedKeyValuePairs(extraI18n.specs ?? extra.specs).length;
 }
 
+/** 提取产品详情本地化规格参数表（兼容 label / name / key） */
+export function extractProductSpecs(
+  extraI18n: Record<string, unknown> | null | undefined,
+  extra: Record<string, unknown> | null | undefined,
+): PortalKeyValueMetric[] {
+  const i18nRec = asPlainRecord(extraI18n);
+  const baseRec = asPlainRecord(extra);
+  const localized = extractLocalizedKeyValuePairs(i18nRec.specs);
+  return localized.length > 0 ? localized : extractLocalizedKeyValuePairs(baseRec.specs);
+}
+
+/** 提取新闻/公告本地化来源、作者与标签列表 */
+export function extractNewsArticleMeta(
+  extraI18n: Record<string, unknown> | null | undefined,
+  extra: Record<string, unknown> | null | undefined,
+): {
+  readonly source: string;
+  readonly author: string;
+  readonly tags: string[];
+} {
+  const i18nRec = asPlainRecord(extraI18n);
+  const baseRec = asPlainRecord(extra);
+  const source = readTrimmedString(i18nRec.source ?? baseRec.source);
+  const author = readTrimmedString(i18nRec.author ?? baseRec.author);
+  const rawTags = Array.isArray(i18nRec.tags)
+    ? i18nRec.tags
+    : Array.isArray(baseRec.tags)
+      ? baseRec.tags
+      : [];
+  const tags = rawTags
+    .map((item) => readTrimmedString(item))
+    .filter((tag, index, arr) => tag.length > 0 && arr.indexOf(tag) === index);
+  return { source, author, tags };
+}
+
+export interface PortalCategoryOption {
+  readonly code: string;
+  readonly name: string;
+}
+
+/** 从无筛选快照条目列表中去重提取稳定分类胶囊，确保选中某分类时不丢失其他分类 */
+export function extractStableCategories(
+  records: readonly {
+    readonly categoryCode?: string | null;
+    readonly categoryName?: string | null;
+  }[],
+): PortalCategoryOption[] {
+  const seen = new Set<string>();
+  const categories: PortalCategoryOption[] = [];
+  for (const item of records) {
+    const code = item.categoryCode?.trim();
+    const name = item.categoryName?.trim();
+    if (!code || !name) {
+      continue;
+    }
+    const key = code.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      categories.push({ code, name });
+    }
+  }
+  return categories;
+}
+
+/** 格式化文件体积（字节 -> B / KB / MB / GB） */
+export function formatPortalFileSize(rawBytes: number | string | null | undefined): string {
+  const bytes = Number(rawBytes ?? 0);
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 B';
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  if (bytes < 1024 * 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+/** 纯文本关键词安全高亮切片结果（全仓零 dangerouslySetInnerHTML） */
+export interface HighlightSegment {
+  readonly text: string;
+  readonly matched: boolean;
+}
+
+/**
+ * 将纯文本按搜索关键词切分为普通/高亮片段数组（正则特殊字符全量转义，支持空格分隔多词，防 ReDoS 与 XSS）。
+ */
+export function splitHighlightSegments(
+  sourceText: string | null | undefined,
+  rawKeyword: string | null | undefined,
+): HighlightSegment[] {
+  const text = sourceText ?? '';
+  if (!text) {
+    return [];
+  }
+  const tokens = (rawKeyword ?? '')
+    .trim()
+    .split(/\s+/)
+    .map((token) => token.trim())
+    .filter((token) => token.length > 0)
+    .slice(0, 6);
+
+  if (tokens.length === 0) {
+    return [{ text, matched: false }];
+  }
+
+  // 按长度降序优先匹配长词并全量转义正则元字符
+  const escapedPattern = Array.from(new Set(tokens))
+    .sort((a, b) => b.length - a.length)
+    .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
+
+  if (!escapedPattern) {
+    return [{ text, matched: false }];
+  }
+
+  const matcher = new RegExp(`(${escapedPattern})`, 'gi');
+  const rawParts = text.split(matcher);
+  const lowerTokens = new Set(tokens.map((t) => t.toLowerCase()));
+
+  const segments: HighlightSegment[] = [];
+  for (const part of rawParts) {
+    if (!part) {
+      continue;
+    }
+    segments.push({
+      text: part,
+      matched: lowerTokens.has(part.toLowerCase()),
+    });
+  }
+  return segments;
+}
+
 /** 将后端时间字符串格式化为简洁日期（YYYY-MM-DD） */
 export function formatPortalDate(rawTime: string | null | undefined): string {
   if (!rawTime) {

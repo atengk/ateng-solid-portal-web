@@ -12,6 +12,14 @@ import { index, layout, route, type RouteConfig, type RouteConfigEntry } from '@
 function buildScopedChildRoutes(scopeId: string): RouteConfigEntry[] {
   return [
     index('routes/home.tsx', { id: `${scopeId}-home` }),
+    route('products', 'routes/products.tsx', { id: `${scopeId}-products` }),
+    route('products/:slug', 'routes/products-detail.tsx', { id: `${scopeId}-products-detail` }),
+    route('cases', 'routes/cases.tsx', { id: `${scopeId}-cases` }),
+    route('cases/:slug', 'routes/cases-detail.tsx', { id: `${scopeId}-cases-detail` }),
+    route('news', 'routes/news.tsx', { id: `${scopeId}-news` }),
+    route('news/:slug', 'routes/news-detail.tsx', { id: `${scopeId}-news-detail` }),
+    route('pages/:slug', 'routes/pages-detail.tsx', { id: `${scopeId}-pages-detail` }),
+    route('search', 'routes/search.tsx', { id: `${scopeId}-search` }),
     route('*', 'routes/not-found.tsx', { id: `${scopeId}-splat` }),
   ];
 }
