@@ -1,7 +1,7 @@
 {
   "name": "ateng-solid-portal-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.2.0",
   "description": "ateng-solid 企业官网与多租户 CMS 内容门户端（React 19 + React Router v8 SSR）",
   "license": "Apache-2.0",
   "type": "module",
