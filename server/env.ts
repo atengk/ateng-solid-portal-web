@@ -30,6 +30,8 @@ export interface PortalServerConfig {
   readonly i18nTimeoutMs: number;
   /** 可选静态兜底公网基址（仅后端站点未配 primaryDomain 时使用，严禁反射 Host） */
   readonly publicOrigin: string;
+  /** 可选生产 CSP img-src 额外允许的精确来源列表（默认空数组，仅用于受控 HTTP 图床场景） */
+  readonly cspImgOrigins: readonly string[];
 }
 
 const DEFAULT_PORT = 28004;
@@ -102,6 +104,28 @@ function normalizeUpstreamOrigin(raw: string | undefined): string {
 }
 
 /**
+ * 解析并严格校验可选生产 CSP img-src 额外来源列表（逗号或空白分隔）：
+ * 仅保留合法 http(s):// 的规范化 Origin，自动丢弃通配符、非法协议或含分隔符的脏值以防 CSP 注入。
+ */
+export function parseCspImgOrigins(raw: string | undefined): readonly string[] {
+  if (!raw || !raw.trim()) return [];
+  const unique = new Set<string>();
+  for (const token of raw.split(/[\s,]+/)) {
+    const trimmed = token.trim();
+    if (!trimmed || trimmed.includes(';') || trimmed.includes('*')) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
+      if (parsed.username || parsed.password) continue;
+      unique.add(parsed.origin);
+    } catch {
+      // 忽略无法解析的非法来源项
+    }
+  }
+  return Array.from(unique);
+}
+
+/**
  * 按确定性优先级解析服务端运行期配置。
  */
 export function parseServerRuntimeConfig(
@@ -137,5 +161,6 @@ export function parseServerRuntimeConfig(
     upstreamTimeoutMs: parsePositiveInt(env.PORTAL_UPSTREAM_TIMEOUT_MS, DEFAULT_UPSTREAM_TIMEOUT_MS, 200, 60_000),
     i18nTimeoutMs: parsePositiveInt(env.PORTAL_I18N_TIMEOUT_MS, DEFAULT_I18N_TIMEOUT_MS, 100, 15_000),
     publicOrigin: env.PORTAL_PUBLIC_ORIGIN?.trim().replace(/\/+$/, '') || '',
+    cspImgOrigins: parseCspImgOrigins(env.PORTAL_CSP_IMG_ORIGINS),
   };
 }

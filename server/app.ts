@@ -64,7 +64,7 @@ export function createPortalApp(options: CreatePortalAppOptions): Express {
   app.use((_req, res, next) => {
     const nonce = generateCspNonce();
     res.locals.cspNonce = nonce;
-    applySecurityHeaders(res, nonce, config.isProduction);
+    applySecurityHeaders(res, nonce, config.isProduction, config.cspImgOrigins);
     next();
   });
 

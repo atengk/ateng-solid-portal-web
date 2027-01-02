@@ -18,15 +18,21 @@ export function generateCspNonce(): string {
 
 /**
  * 构造内容安全策略（CSP）响应头值。
- * 开发态按需放行 Vite HMR 模块与 WebSocket；生产态严格收敛至同源脚本与每请求 nonce。
+ * 开发态按需放行 Vite HMR 模块与 WebSocket；生产态严格收敛至同源脚本与每请求 nonce，
+ * 仅允许通过受控精确来源列表向 img-src 追加可信图片源（默认空，零放宽全局 http:）。
  */
-export function buildContentSecurityPolicy(nonce: string, isProduction: boolean): string {
+export function buildContentSecurityPolicy(
+  nonce: string,
+  isProduction: boolean,
+  extraImgOrigins: readonly string[] = [],
+): string {
   if (isProduction) {
+    const imgSources = ["'self'", 'data:', 'https:', ...extraImgOrigins].join(' ');
     return [
       "default-src 'self'",
       `script-src 'self' 'nonce-${nonce}'`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https:",
+      `img-src ${imgSources}`,
       "font-src 'self' data:",
       "connect-src 'self'",
       "frame-ancestors 'self'",
@@ -53,9 +59,17 @@ export function buildContentSecurityPolicy(nonce: string, isProduction: boolean)
 /**
  * 为响应写入全套基础安全头与内容安全策略。
  */
-export function applySecurityHeaders(res: Response, nonce: string, isProduction: boolean): void {
+export function applySecurityHeaders(
+  res: Response,
+  nonce: string,
+  isProduction: boolean,
+  extraImgOrigins: readonly string[] = [],
+): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy', buildContentSecurityPolicy(nonce, isProduction));
+  res.setHeader(
+    'Content-Security-Policy',
+    buildContentSecurityPolicy(nonce, isProduction, extraImgOrigins),
+  );
 }

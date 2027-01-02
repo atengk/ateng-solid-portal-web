@@ -249,4 +249,28 @@ describe('Portal Express 5 薄 Server 底盘（接缝一）', () => {
     expect(miss.status).toBe(404);
     expect(miss.headers.get('cache-control')).toBe('private, no-store');
   });
+
+  it('生产态按需追加 PORTAL_CSP_IMG_ORIGINS 精确来源并拦截非法注入项', async () => {
+    const config = parseServerRuntimeConfig(['--production'], {
+      PORTAL_CSP_IMG_ORIGINS:
+        'http://103.236.89.156:39000/bucket, https://cdn.example.com, javascript:alert(1), http://bad.example.com;script-src *',
+    });
+    expect(config.cspImgOrigins).toEqual([
+      'http://103.236.89.156:39000',
+      'https://cdn.example.com',
+    ]);
+
+    const app = createPortalApp({
+      config,
+      serverBuild: createStubServerBuild(),
+    });
+    const { server, baseUrl } = await startEphemeralServer(app);
+    activeServers.push(server);
+
+    const res = await fetch(`${baseUrl}/`);
+    const csp = res.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("img-src 'self' data: https: http://103.236.89.156:39000 https://cdn.example.com");
+    expect(csp).not.toContain('javascript:');
+    expect(csp).not.toContain('bad.example.com');
+  });
 });
